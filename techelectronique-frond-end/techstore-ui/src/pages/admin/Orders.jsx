@@ -7,7 +7,7 @@ import AdminService from '../../services/admin.service';
 import { 
     ShoppingCart, Clock, DollarSign, Eye, Truck, 
     RefreshCw, ChevronRight, Printer, X, FileText, 
-    MapPin, Phone, Mail, MessageCircle, CreditCard, Calendar, User, Trash2
+    MapPin, Phone, Mail, MessageCircle, CreditCard, Calendar, User, Trash2, ListFilter
 } from 'lucide-react';
 import { useReactToPrint } from 'react-to-print';
 import { getFastCache, setFastCache } from '../../utils/fastCache';
@@ -21,6 +21,7 @@ const AdminOrders = () => {
     const [showInvoice, setShowInvoice] = useState(false);
     const [showDetails, setShowDetails] = useState(false);
     const [selectedIds, setSelectedIds] = useState([]);
+    const [isFilterOpen, setIsFilterOpen] = useState(false);
     
     const navigate = useNavigate();
     const invoiceRef = useRef();
@@ -150,7 +151,24 @@ const AdminOrders = () => {
     return (
         <>
             <div className="flex flex-col gap-6 sm:gap-8 h-full pb-10 p-2 sm:p-4">
-                <header><h2 className={`text-2xl sm:text-4xl font-black italic tracking-tighter ${isDark ? 'text-white' : 'text-slate-800'}`}>Commandes<span className="text-indigo-500">.</span></h2></header>
+                <header className="flex justify-between items-center">
+                    <h2 className={`text-2xl sm:text-4xl font-black italic tracking-tighter ${isDark ? 'text-white' : 'text-slate-800'}`}>
+                        Commandes<span className="text-indigo-500">.</span>
+                    </h2>
+                    
+                    {/* BOUTON POUR OUVRIR LES FILTRES */}
+                    <button 
+                        onClick={() => setIsFilterOpen(!isFilterOpen)}
+                        className={`flex items-center space-x-2 px-5 py-2.5 rounded-2xl font-black text-[10px] uppercase tracking-widest transition-all active:scale-95 ${
+                            isFilterOpen 
+                            ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-500/30' 
+                            : 'bg-indigo-600/10 text-indigo-500 hover:bg-indigo-600/20'
+                        }`}
+                    >
+                        <ListFilter size={16} />
+                        <span>{isFilterOpen ? 'Fermer' : 'Filtres'}</span>
+                    </button>
+                </header>
 
                 {/* KPI CARDS */}
                 <div className="grid grid-cols-2 xl:grid-cols-4 gap-2.5 sm:gap-4 lg:gap-6">
@@ -369,6 +387,30 @@ const AdminOrders = () => {
                                 </div>
                              </div>
                         </div>
+                    </div>
+                </div>
+            )}
+
+            {/* PANNEAU DE FILTRES (SLIDE-IN DEPUIS LA DROITE) */}
+            {isFilterOpen && (
+                <div className="fixed inset-0 z-50 flex items-start justify-end">
+                    <div 
+                        onClick={() => setIsFilterOpen(false)} 
+                        className="absolute inset-0 bg-black/60 backdrop-blur-sm animate-in fade-in duration-300"
+                    />
+                    
+                    <div className={`relative w-full max-w-sm h-screen p-8 shadow-2xl overflow-y-auto animate-in slide-in-from-right duration-300 ${
+                        isDark ? 'bg-[#0b0e14]' : 'bg-white'
+                    }`}>
+                        <AdminFilter 
+                            theme={theme}
+                            onClose={() => setIsFilterOpen(false)}
+                            categories={["Tous", "PENDING", "PAID", "SHIPPED", "DELIVERED", "CANCELLED"]}
+                            filters={filters}
+                            setFilters={setFilters}
+                            onReset={() => setFilters({ searchTerm: "", selCat: "Tous", dispo: "Tous" })}
+                            context="orders"
+                        />
                     </div>
                 </div>
             )}

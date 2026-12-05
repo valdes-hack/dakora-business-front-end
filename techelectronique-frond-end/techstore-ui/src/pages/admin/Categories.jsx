@@ -7,7 +7,7 @@ import { getFullImageUrl } from '../../utils/imageUtils';
 
 // Import des icônes Lucide
 import { 
-    Layers, Plus, Edit2, Trash2, LayoutGrid, List, RefreshCw, ChevronRight, AlertTriangle, Sparkles, Smile, Box
+    Layers, Plus, Edit2, Trash2, LayoutGrid, List, RefreshCw, ChevronRight, AlertTriangle, Sparkles, Smile, Box, ListFilter
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { getFastCache, setFastCache } from '../../utils/fastCache';
@@ -21,6 +21,7 @@ const Categories = () => {
     const [viewType, setViewType] = useState('grid');
     const [showForm, setShowForm] = useState(false);
     const [selectedCategory, setSelectedCategory] = useState(null);
+    const [isFilterOpen, setIsFilterOpen] = useState(false);
 
     // --- ÉTAT DU THÈME ---
     const { theme, toggleTheme } = useTheme();
@@ -159,6 +160,19 @@ const Categories = () => {
                     </div>
 
                     <div className="flex flex-wrap items-center gap-3 w-full md:w-auto justify-end">
+                        {/* BOUTON POUR OUVRIR LES FILTRES */}
+                        <button 
+                            onClick={() => setIsFilterOpen(!isFilterOpen)}
+                            className={`flex items-center space-x-2 px-5 py-2.5 rounded-2xl font-black text-[10px] uppercase tracking-widest transition-all active:scale-95 ${
+                                isFilterOpen 
+                                ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-500/30' 
+                                : 'bg-indigo-600/10 text-indigo-500 hover:bg-indigo-600/20'
+                            }`}
+                        >
+                            <ListFilter size={16} />
+                            <span>{isFilterOpen ? 'Fermer' : 'Filtres'}</span>
+                        </button>
+
                         {/* TOGGLE VUE GRILLE / LISTE */}
                         <div className={`flex p-1 rounded-2xl ${isDark ? 'bg-[#161926]' : 'bg-slate-100'}`}>
                             <button onClick={() => setViewType('grid')} className={`p-2.5 rounded-xl transition-all ${viewType === 'grid' ? 'bg-indigo-600 text-white shadow-lg' : 'text-slate-400'}`}><LayoutGrid size={20}/></button>
@@ -374,6 +388,30 @@ const Categories = () => {
                     }} 
                     theme={theme} 
                 />
+            )}
+
+            {/* PANNEAU DE FILTRES (SLIDE-IN DEPUIS LA DROITE) */}
+            {isFilterOpen && (
+                <div className="fixed inset-0 z-50 flex items-start justify-end">
+                    <div 
+                        onClick={() => setIsFilterOpen(false)} 
+                        className="absolute inset-0 bg-black/60 backdrop-blur-sm animate-in fade-in duration-300"
+                    />
+                    
+                    <div className={`relative w-full max-w-sm h-screen p-8 shadow-2xl overflow-y-auto animate-in slide-in-from-right duration-300 ${
+                        isDark ? 'bg-[#0b0e14]' : 'bg-white'
+                    }`}>
+                        <AdminFilter 
+                            theme={theme}
+                            onClose={() => setIsFilterOpen(false)}
+                            categories={["Toutes"]}
+                            filters={filters}
+                            setFilters={setFilters}
+                            onReset={() => setFilters({ searchTerm: "", dispo: "Tous" })}
+                            context="categories"
+                        />
+                    </div>
+                </div>
             )}
         </>
     );

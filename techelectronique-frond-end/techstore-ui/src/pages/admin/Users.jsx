@@ -6,7 +6,7 @@ import UserForm from './UserForm';
 import { useToast } from '../../context/ToastContext';
 import { 
     ShieldAlert, UserCheck, Mail, Award, Edit2, 
-    UserMinus, UserPlus, RefreshCw, ChevronRight, Search, Trash2 
+    UserMinus, UserPlus, RefreshCw, ChevronRight, Search, Trash2, ListFilter, X 
 } from 'lucide-react';
 import { getFastCache, setFastCache } from '../../utils/fastCache';
 
@@ -25,6 +25,8 @@ const AdminUsers = () => {
     // 3. ÉTATS DU FORMULAIRE ET FILTRES
     const [showForm, setShowForm] = useState(false);
     const [selectedUser, setSelectedUser] = useState(null);
+    const [isFilterOpen, setIsFilterOpen] = useState(false);
+    const [activeTab, setActiveTab] = useState('CLIENT'); // CLIENT | ADMIN | EMPLOYEE
     const [filters, setFilters] = useState({ 
         searchTerm: "", 
         selCat: "Tous", // Utilisé pour le Rôle
@@ -53,34 +55,40 @@ const AdminUsers = () => {
         
     }, [theme]);
 
-    // ⚡ FILTRAGE INSTANTANÉ (C'EST ICI QUE J'AI CORRIGÉ LA RECHERCHE ✨)
+    // ⚡ FILTRAGE INSTANTANÉ AVEC ONGLETS PAR RÔLE
     useEffect(() => {
         const filtered = users.filter(u => {
-            // ⚠️ FILTRE IMPORTANT : Afficher uniquement les CLIENTS (role = USER ou ROLE_USER)
-            const isClient = u.role === 'USER' || u.role === 'ROLE_USER' || u.role === 'CLIENT';
-            if (!isClient) return false;
+            // 1. FILTRE PAR ONGLET ACTIF (CLIENT, ADMIN, EMPLOYEE)
+            let roleMatch = false;
+            if (activeTab === 'CLIENT') {
+                roleMatch = u.role === 'USER' || u.role === 'ROLE_USER' || u.role === 'CLIENT';
+            } else if (activeTab === 'ADMIN') {
+                roleMatch = u.role === 'ADMIN' || u.role === 'ROLE_ADMIN';
+            } else if (activeTab === 'EMPLOYEE') {
+                roleMatch = u.role === 'SAV_AGENT' || u.role === 'EMPLOYEE';
+            }
+            if (!roleMatch) return false;
             
-            // Sécurité : on s'assure que les données existent avant de mettre en minuscule
+            // 2. RECHERCHE TEXTUELLE
             const search = (filters.searchTerm || "").toLowerCase();
             const fName = (u.firstName || "").toLowerCase();
             const lName = (u.lastName || "").toLowerCase();
             const email = (u.email || "").toLowerCase();
             const fullName = `${fName} ${lName}`;
 
-            // Logique de recherche (Prénom, Nom, Email ou Nom Complet)
             const matchesSearch = fName.includes(search) || 
                                  lName.includes(search) || 
                                  email.includes(search) || 
                                  fullName.includes(search);
             
-            // Filtrage par Statut (Vérifié/Non vérifié)
+            // 3. FILTRAGE PAR STATUT (Vérifié/Non vérifié)
             const matchesStatus = filters.dispo === "Tous" || 
                 (filters.dispo === "Vérifiés" ? u.verified : !u.verified);
 
             return matchesSearch && matchesStatus;
         });
         setFilteredList(filtered);
-    }, [users, filters]);
+    }, [users, filters, activeTab]);
 
     // GESTION DE LA SÉLECTION MULTIPLE
     const handleToggleSelect = (id) => {
@@ -165,6 +173,9 @@ const AdminUsers = () => {
     );
 
     const rolesList = ["Tous", "ADMIN", "CLIENT", "SAV_AGENT"];
+    const clientsCount = users.filter(u => u.role === 'USER' || u.role === 'ROLE_USER' || u.role === 'CLIENT').length;
+    const adminsCount = users.filter(u => u.role === 'ADMIN' || u.role === 'ROLE_ADMIN').length;
+    const employeesCount = users.filter(u => u.role === 'SAV_AGENT' || u.role === 'EMPLOYEE').length;
 
     return (
         <>
@@ -173,7 +184,57 @@ const AdminUsers = () => {
                     <h2 className={`text-4xl font-black italic tracking-tighter ${theme === 'dark' ? 'text-white' : 'text-[#1e293b]'}`}>
                         Membres Hub<span className="text-indigo-500">.</span>
                     </h2>
+
+                    {/* BOUTON POUR OUVRIR LES FILTRES */}
+                    <button 
+                        onClick={() => setIsFilterOpen(!isFilterOpen)}
+                        className={`flex items-center space-x-2 px-5 py-2.5 rounded-2xl font-black text-[10px] uppercase tracking-widest transition-all active:scale-95 ${
+                            isFilterOpen 
+                            ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-500/30' 
+                            : 'bg-indigo-600/10 text-indigo-500 hover:bg-indigo-600/20'
+                        }`}
+                    >
+                        <ListFilter size={16} />
+                        <span>{isFilterOpen ? 'Fermer' : 'Filtres'}</span>
+                    </button>
                 </header>
+
+                {/* ONGLETS PAR RÔLE (CLIENT / ADMIN / EMPLOYEE) */}
+                <div className={`flex gap-2 p-2 rounded-2xl ${theme === 'dark' ? 'bg-black/40 border border-white/5' : 'bg-gray-100'}`}>
+                    <button
+                        onClick={() => setActiveTab('CLIENT')}
+                        className={`flex-1 py-3 px-4 text-xs font-black rounded-xl transition-all flex items-center justify-center gap-2 ${
+                            activeTab === 'CLIENT'
+                            ? 'bg-indigo-600 text-white shadow-xl shadow-indigo-500/40' 
+                            : 'opacity-40 hover:opacity-100 hover:bg-white/5'
+                        }`}
+                    >
+                        <UserCheck size={16} />
+                        <span>CLIENTS ({clientsCount})</span>
+                    </button>
+                    <button
+                        onClick={() => setActiveTab('ADMIN')}
+                        className={`flex-1 py-3 px-4 text-xs font-black rounded-xl transition-all flex items-center justify-center gap-2 ${
+                            activeTab === 'ADMIN'
+                            ? 'bg-indigo-600 text-white shadow-xl shadow-indigo-500/40' 
+                            : 'opacity-40 hover:opacity-100 hover:bg-white/5'
+                        }`}
+                    >
+                        <ShieldAlert size={16} />
+                        <span>ADMINS ({adminsCount})</span>
+                    </button>
+                    <button
+                        onClick={() => setActiveTab('EMPLOYEE')}
+                        className={`flex-1 py-3 px-4 text-xs font-black rounded-xl transition-all flex items-center justify-center gap-2 ${
+                            activeTab === 'EMPLOYEE'
+                            ? 'bg-indigo-600 text-white shadow-xl shadow-indigo-500/40' 
+                            : 'opacity-40 hover:opacity-100 hover:bg-white/5'
+                        }`}
+                    >
+                        <Award size={16} />
+                        <span>EMPLOYÉS ({employeesCount})</span>
+                    </button>
+                </div>
 
                 <div className="grid grid-cols-2 xl:grid-cols-4 gap-2.5 sm:gap-4 lg:gap-6">
                     <StatCard theme={theme} title="DIRECTION" value={users.filter(u=>u.role==='ADMIN').length} sub="Administrateurs" icon={<ShieldAlert/>} color="#818cf8"/>
@@ -314,6 +375,32 @@ const AdminUsers = () => {
                     onSave={handleSaveUser}
                     theme={theme}
                 />
+            )}
+
+            {/* PANNEAU DE FILTRES (SLIDE-IN DEPUIS LA DROITE) */}
+            {isFilterOpen && (
+                <div className="fixed inset-0 z-50 flex items-start justify-end">
+                    {/* Overlay */}
+                    <div 
+                        onClick={() => setIsFilterOpen(false)} 
+                        className="absolute inset-0 bg-black/60 backdrop-blur-sm animate-in fade-in duration-300"
+                    />
+                    
+                    {/* Panneau de filtres */}
+                    <div className={`relative w-full max-w-sm h-screen p-8 shadow-2xl overflow-y-auto animate-in slide-in-from-right duration-300 ${
+                        theme === 'dark' ? 'bg-[#0b0e14]' : 'bg-white'
+                    }`}>
+                        <AdminFilter 
+                            theme={theme}
+                            onClose={() => setIsFilterOpen(false)}
+                            categories={rolesList}
+                            filters={filters}
+                            setFilters={setFilters}
+                            onReset={() => setFilters({ searchTerm: "", selCat: "Tous", dispo: "Tous" })}
+                            context="users"
+                        />
+                    </div>
+                </div>
             )}
         
         </>

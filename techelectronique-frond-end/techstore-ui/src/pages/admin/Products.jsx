@@ -8,7 +8,7 @@ import ProductForm from './ProductForm';
 import {
     Plus, Edit2, Trash2, Box, AlertTriangle, 
     Wallet, RefreshCw, ChevronRight, Truck, Eye, EyeOff,
-    X, Layers, Tag
+    X, Layers, Tag, ListFilter
 } from 'lucide-react';
 import { getFullImageUrl } from '../../utils/imageUtils';
 import { getFastCache, setFastCache } from '../../utils/fastCache';
@@ -38,6 +38,7 @@ const AdminProducts = () => {
     const [selectedProduct, setSelectedProduct] = useState(null);
     const [selectedVariantProduct, setSelectedVariantProduct] = useState(null);
     const [selectedIds, setSelectedIds] = useState([]);
+    const [isFilterOpen, setIsFilterOpen] = useState(false);
 
     const isDark = theme === 'dark';
 
@@ -226,6 +227,19 @@ const AdminProducts = () => {
                     </div>
 
                     <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto">
+                        {/* BOUTON POUR OUVRIR LES FILTRES */}
+                        <button 
+                            onClick={() => setIsFilterOpen(!isFilterOpen)}
+                            className={`flex items-center space-x-2 px-5 py-2.5 rounded-2xl font-black text-[10px] uppercase tracking-widest transition-all active:scale-95 ${
+                                isFilterOpen 
+                                ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-500/30' 
+                                : 'bg-indigo-600/10 text-indigo-500 hover:bg-indigo-600/20'
+                            }`}
+                        >
+                            <ListFilter size={16} />
+                            <span>{isFilterOpen ? 'Fermer' : 'Filtres'}</span>
+                        </button>
+
                         {products.length > 0 && (
                             <button
                                 onClick={handlePurgeAll}
@@ -595,6 +609,32 @@ const AdminProducts = () => {
                         }
                     }} 
                 />
+            )}
+
+            {/* PANNEAU DE FILTRES (SLIDE-IN DEPUIS LA DROITE) */}
+            {isFilterOpen && (
+                <div className="fixed inset-0 z-50 flex items-start justify-end">
+                    {/* Overlay */}
+                    <div 
+                        onClick={() => setIsFilterOpen(false)} 
+                        className="absolute inset-0 bg-black/60 backdrop-blur-sm animate-in fade-in duration-300"
+                    />
+                    
+                    {/* Panneau de filtres */}
+                    <div className={`relative w-full max-w-sm h-screen p-8 shadow-2xl overflow-y-auto animate-in slide-in-from-right duration-300 ${
+                        isDark ? 'bg-[#0b0e14]' : 'bg-white'
+                    }`}>
+                        <AdminFilter 
+                            theme={theme}
+                            onClose={() => setIsFilterOpen(false)}
+                            categories={categoriesList}
+                            filters={filters}
+                            setFilters={setFilters}
+                            onReset={() => setFilters({ searchTerm: "", selCat: "Toutes", minPrice: "", maxPrice: "", dispo: "Tous" })}
+                            context="products"
+                        />
+                    </div>
+                </div>
             )}
         </>
     );
