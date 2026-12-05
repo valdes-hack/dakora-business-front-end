@@ -1484,7 +1484,7 @@ const Settings = () => {
                     />
                 </div>
             </div>
-        
+        </>
     );
 };
 

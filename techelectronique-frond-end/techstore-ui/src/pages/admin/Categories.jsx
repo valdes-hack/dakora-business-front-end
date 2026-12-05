@@ -144,6 +144,7 @@ const Categories = () => {
     };
 
     return (
+        <>
         <div className="w-full flex flex-col gap-8 p-2 h-full">
                 
                 {/* --- HEADER --- */}
@@ -374,6 +375,7 @@ const Categories = () => {
                     theme={theme} 
                 />
             )}
+        </>
     );
 };
 

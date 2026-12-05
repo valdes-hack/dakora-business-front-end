@@ -148,6 +148,7 @@ const AdminOrders = () => {
     );
 
     return (
+        <>
             <div className="flex flex-col gap-6 sm:gap-8 h-full pb-10 p-2 sm:p-4">
                 <header><h2 className={`text-2xl sm:text-4xl font-black italic tracking-tighter ${isDark ? 'text-white' : 'text-slate-800'}`}>Commandes<span className="text-indigo-500">.</span></h2></header>
 
@@ -371,7 +372,7 @@ const AdminOrders = () => {
                     </div>
                 </div>
             )}
-        
+        </>
     );
 };
 

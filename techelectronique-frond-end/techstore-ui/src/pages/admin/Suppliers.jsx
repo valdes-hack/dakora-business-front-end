@@ -68,6 +68,7 @@ const Suppliers = () => {
     );
 
     return (
+        <>
             <div className="w-full flex flex-col gap-8 p-2 h-full">
                 
                 <header className="flex justify-between items-center">
@@ -162,6 +163,7 @@ const Suppliers = () => {
                 />
             )}
         
+        </>
     );
 };
 

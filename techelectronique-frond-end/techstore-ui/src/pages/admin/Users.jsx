@@ -166,6 +166,7 @@ const AdminUsers = () => {
     const rolesList = ["Tous", "ADMIN", "CLIENT", "SAV_AGENT"];
 
     return (
+        <>
             <div className="space-y-10">
                 <header className="flex justify-between items-center">
                     <h2 className={`text-4xl font-black italic tracking-tighter ${theme === 'dark' ? 'text-white' : 'text-[#1e293b]'}`}>
@@ -314,6 +315,7 @@ const AdminUsers = () => {
                 />
             )}
         
+        </>
     );
 };
 

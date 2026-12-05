@@ -181,6 +181,7 @@ const AdminPromotions = () => {
     };
 
     return (
+        <>
         
             <div className="w-full flex flex-col gap-8 p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto h-full overflow-y-auto custom-scrollbar">
                 
@@ -726,6 +727,7 @@ const AdminPromotions = () => {
                 </div>
             )}
         
+        </>
     );
 };
 

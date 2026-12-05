@@ -132,14 +132,6 @@ export default defineConfig({
           if (id.includes('react-hook-form') || id.includes('react-hot-toast') || id.includes('react-select')) {
             return 'vendor-forms';
           }
-          // Pages admin (chargées seulement si admin – gros chunk séparé)
-          if (id.includes('/pages/admin/')) {
-            return 'chunk-admin';
-          }
-          // Pages client
-          if (id.includes('/pages/client/')) {
-            return 'chunk-client';
-          }
           // Pages auth
           if (id.includes('/pages/auth/')) {
             return 'chunk-auth';

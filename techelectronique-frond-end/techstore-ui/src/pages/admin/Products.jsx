@@ -214,6 +214,7 @@ const AdminProducts = () => {
     };
 
     return (
+        <>
             <div className="flex flex-col gap-8 h-full">
                 {/* HEADER */}
                 <header className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 px-2">
@@ -595,7 +596,7 @@ const AdminProducts = () => {
                     }} 
                 />
             )}
-        
+        </>
     );
 };
 
