@@ -90,7 +90,7 @@ const MENU_GROUPS = [
         items: [
             { icon: <ShoppingCart size={20} />, label: 'Commandes',   path: '/admin/orders' },
             { icon: <Users size={20} />,        label: 'Clients',     path: '/admin/users' },
-            { icon: <Star size={20} />,         label: 'Avis & Commentaires', path: '/admin/stats', iconClass: 'text-yellow-500' },
+            { icon: <Star size={20} />,         label: 'Avis & Commentaires', path: '/admin/reviews', iconClass: 'text-yellow-500' },
             { icon: <BarChart3 size={20} />,    label: 'Rapports & Analyses', path: '/admin/stats' },
             { icon: <Activity size={20} />,     label: 'Analytics Visiteurs', path: '/admin/visitors', iconClass: 'text-emerald-500' },
         ]

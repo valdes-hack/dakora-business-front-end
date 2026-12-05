@@ -56,6 +56,10 @@ const AdminUsers = () => {
     // ⚡ FILTRAGE INSTANTANÉ (C'EST ICI QUE J'AI CORRIGÉ LA RECHERCHE ✨)
     useEffect(() => {
         const filtered = users.filter(u => {
+            // ⚠️ FILTRE IMPORTANT : Afficher uniquement les CLIENTS (role = USER ou ROLE_USER)
+            const isClient = u.role === 'USER' || u.role === 'ROLE_USER' || u.role === 'CLIENT';
+            if (!isClient) return false;
+            
             // Sécurité : on s'assure que les données existent avant de mettre en minuscule
             const search = (filters.searchTerm || "").toLowerCase();
             const fName = (u.firstName || "").toLowerCase();
@@ -69,14 +73,11 @@ const AdminUsers = () => {
                                  email.includes(search) || 
                                  fullName.includes(search);
             
-            // Filtrage par Rôle
-            const matchesRole = filters.selCat === "Tous" || u.role === filters.selCat;
-            
-            // Filtrage par Statut
+            // Filtrage par Statut (Vérifié/Non vérifié)
             const matchesStatus = filters.dispo === "Tous" || 
                 (filters.dispo === "Vérifiés" ? u.verified : !u.verified);
 
-            return matchesSearch && matchesRole && matchesStatus;
+            return matchesSearch && matchesStatus;
         });
         setFilteredList(filtered);
     }, [users, filters]);

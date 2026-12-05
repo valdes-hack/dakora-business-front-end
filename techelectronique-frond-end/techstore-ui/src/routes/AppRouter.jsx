@@ -95,6 +95,7 @@ const AboutAdmin       = lazy(() => import('../pages/admin/AboutAdmin'));
 const HistoryPage      = lazy(() => import('../pages/admin/HistoryPage'));
 const StatsPage        = lazy(() => import('../pages/admin/StatsPage'));
 const Visitors         = lazy(() => import('../pages/admin/Visitors'));
+const Reviews          = lazy(() => import('../pages/admin/Reviews'));
 
 const AppRouter = () => {
     return (
@@ -144,6 +145,7 @@ const AppRouter = () => {
                 <Route path="history" element={<HistoryPage />} />
                 <Route path="stats" element={<StatsPage />} />
                 <Route path="visitors" element={<Visitors />} />
+                <Route path="reviews" element={<Reviews />} />
             </Route>
 
             {/* 3b. PAGES D'INFORMATION (liens du pied de page) */}

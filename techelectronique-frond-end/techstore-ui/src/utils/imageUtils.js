@@ -1,10 +1,15 @@
-export const getFullImageUrl = (url) => {
+export const getFullImageUrl = (url, quality = 'auto') => {
     if (!url) return "https://images.unsplash.com/photo-1548550023-2bdb3c5beed7?auto=format&fit=crop&w=600&q=80";
     
     // Si l'URL contient une URL Cloudinary (même imbriquée dans un préfixe localhost corrompu)
     const cloudinaryMatch = url.match(/https?:\/\/res\.cloudinary\.com[^\s"']+/);
     if (cloudinaryMatch) {
-        return cloudinaryMatch[0];
+        let cloudinaryUrl = cloudinaryMatch[0];
+        // Améliorer la qualité Cloudinary si elle est trop compressée
+        if (!cloudinaryUrl.includes('q_')) {
+            cloudinaryUrl = cloudinaryUrl.replace('/upload/', `/upload/q_${quality === 'high' ? '95' : '85'},f_auto/`);
+        }
+        return cloudinaryUrl;
     }
 
     const baseUrl = import.meta.env.VITE_API_URL || 'http://localhost:8080/api/v1';

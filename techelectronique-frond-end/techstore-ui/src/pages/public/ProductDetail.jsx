@@ -11,7 +11,9 @@ import { useTheme } from '../../context/ThemeContext';
 import { useToast } from '../../context/ToastContext';
 import Button from '../../components/common/Button';
 import ProductCard from '../../components/product/ProductCard';
+import ReviewService from '../../services/review.service';
 import { getFullImageUrl } from '../../utils/imageUtils';
+import ProductReviews from '../../components/product/ProductReviews';
 
 const ProductDetail = () => {
     const { slug } = useParams();
@@ -384,6 +386,13 @@ const ProductDetail = () => {
                                 </div>
                             ))}
                         </div>
+                    </div>
+                )}
+
+                {/* AVIS & COMMENTAIRES CLIENTS */}
+                {product && (
+                    <div className="mt-16 pt-16 border-t" style={{ borderColor: isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.1)' }}>
+                        <ProductReviews productId={product.id} />
                     </div>
                 )}
 
