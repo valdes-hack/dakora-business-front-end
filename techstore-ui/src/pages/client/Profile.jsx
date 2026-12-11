@@ -108,8 +108,9 @@ const Profile = () => {
         try {
             await api.post('/reviews', {
                 productId: reviewModalItem.productId,
+                orderId: reviewModalItem.orderId,
                 rating: reviewRating,
-                comment: reviewComment.trim()
+                body: reviewComment.trim()
             });
             setReviewModalItem(null);
             setReviewRating(5);
@@ -386,7 +387,7 @@ const Profile = () => {
                                                                     setReviewError('');
                                                                     setReviewRating(5);
                                                                     setReviewComment('');
-                                                                    setReviewModalItem(item);
+                                                                    setReviewModalItem({ ...item, orderId: order.id });
                                                                 }}
                                                                 className="shrink-0 px-3 py-1.5 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 text-amber-500 font-bold flex items-center gap-1 transition-colors"
                                                             >
