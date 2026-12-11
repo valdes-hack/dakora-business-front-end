@@ -41,6 +41,11 @@ const Profile = () => {
     // ── Avis et Notes ──
     const [reviews, setReviews] = useState([]);
     const [loadingReviews, setLoadingReviews] = useState(false);
+    const [reviewModalItem, setReviewModalItem] = useState(null);
+    const [reviewRating, setReviewRating] = useState(5);
+    const [reviewComment, setReviewComment] = useState('');
+    const [submittingReview, setSubmittingReview] = useState(false);
+    const [reviewError, setReviewError] = useState('');
 
     // ── Adresses ──
     const [addresses, setAddresses] = useState([]);
@@ -92,6 +97,28 @@ const Profile = () => {
             console.error("Erreur chargement avis", e);
         } finally {
             setLoadingReviews(false);
+        }
+    };
+
+    const handleSubmitReview = async (e) => {
+        e.preventDefault();
+        if (!reviewModalItem?.productId) return;
+        setSubmittingReview(true);
+        setReviewError('');
+        try {
+            await api.post('/reviews', {
+                productId: reviewModalItem.productId,
+                rating: reviewRating,
+                comment: reviewComment.trim()
+            });
+            setReviewModalItem(null);
+            setReviewRating(5);
+            setReviewComment('');
+            await loadReviews();
+        } catch (err) {
+            setReviewError(err.response?.data?.message || "Impossible d'enregistrer votre avis.");
+        } finally {
+            setSubmittingReview(false);
         }
     };
 
@@ -294,8 +321,9 @@ const Profile = () => {
                                         <div
                                             key={order.id}
                                             onClick={() => navigate(`/my-orders/${order.id}`)}
-                                            className="p-6 rounded-[2rem] bg-white dark:bg-[#161926] border border-gray-100 dark:border-white/5 shadow-xl hover:shadow-2xl hover:border-indigo-500/30 transition-all cursor-pointer flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 group"
+                                            className="p-6 rounded-[2rem] bg-white dark:bg-[#161926] border border-gray-100 dark:border-white/5 shadow-xl hover:shadow-2xl hover:border-indigo-500/30 transition-all cursor-pointer flex flex-col gap-4 group"
                                         >
+                                            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                                             <div className="flex items-center gap-4">
                                                 <div className="w-12 h-12 rounded-2xl bg-indigo-500/10 text-indigo-500 flex items-center justify-center shrink-0">
                                                     <FileText size={22} />
@@ -334,6 +362,42 @@ const Profile = () => {
                                                 </button>
                                             </div>
                                         </div>
+                                        {order.items && order.items.length > 0 && (
+                                            <div className="mt-3 pt-3 border-t border-gray-100 dark:border-white/5 space-y-2">
+                                                {order.items.map((item, idx) => (
+                                                    <div
+                                                        key={item.id || idx}
+                                                        onClick={(e) => e.stopPropagation()}
+                                                        className="flex items-center justify-between gap-3 px-4 py-2.5 rounded-2xl bg-gray-50 dark:bg-white/[0.03] text-xs"
+                                                    >
+                                                        <div className="min-w-0">
+                                                            <p className="font-bold text-slate-800 dark:text-white truncate">
+                                                                {item.productName || 'Produit'}
+                                                            </p>
+                                                            <p className="text-[11px] text-gray-400">
+                                                                Qté: {item.quantity} • {(item.unitPrice || 0).toLocaleString('fr-FR')} FCFA
+                                                            </p>
+                                                        </div>
+                                                        {item.productId && (
+                                                            <button
+                                                                type="button"
+                                                                onClick={(e) => {
+                                                                    e.stopPropagation();
+                                                                    setReviewError('');
+                                                                    setReviewRating(5);
+                                                                    setReviewComment('');
+                                                                    setReviewModalItem(item);
+                                                                }}
+                                                                className="shrink-0 px-3 py-1.5 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 text-amber-500 font-bold flex items-center gap-1 transition-colors"
+                                                            >
+                                                                <Star size={12} className="fill-amber-500" /> Noter
+                                                            </button>
+                                                        )}
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        )}
+                                    </div>
                                     ))}
                                 </div>
                             )}
@@ -540,6 +604,81 @@ const Profile = () => {
                     )}
                 </div>
             </div>
+
+            {/* ── MODAL AVIS PRODUIT ── */}
+            {reviewModalItem && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+                    <div className="w-full max-w-md rounded-3xl bg-white dark:bg-[#161926] border border-gray-100 dark:border-white/10 p-6 shadow-2xl space-y-4">
+                        <div className="flex items-center justify-between">
+                            <h4 className="text-base font-black text-slate-900 dark:text-white">
+                                Noter : {reviewModalItem.productName}
+                            </h4>
+                            <button
+                                type="button"
+                                onClick={() => setReviewModalItem(null)}
+                                className="p-1.5 rounded-xl text-gray-400 hover:text-gray-600 dark:hover:text-white"
+                            >
+                                <X size={18} />
+                            </button>
+                        </div>
+
+                        <form onSubmit={handleSubmitReview} className="space-y-4">
+                            <div>
+                                <label className="block text-xs font-bold text-gray-500 mb-2">Votre note</label>
+                                <div className="flex items-center gap-2">
+                                    {[1, 2, 3, 4, 5].map((star) => (
+                                        <button
+                                            key={star}
+                                            type="button"
+                                            onClick={() => setReviewRating(star)}
+                                            className="p-1 transition-transform hover:scale-110"
+                                        >
+                                            <Star
+                                                size={26}
+                                                className={star <= reviewRating ? 'text-amber-400 fill-amber-400' : 'text-gray-300 dark:text-gray-600'}
+                                            />
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+
+                            <div>
+                                <label className="block text-xs font-bold text-gray-500 mb-2">Votre commentaire</label>
+                                <textarea
+                                    rows={3}
+                                    required
+                                    value={reviewComment}
+                                    onChange={(e) => setReviewComment(e.target.value)}
+                                    placeholder="Partagez votre expérience avec ce produit..."
+                                    className="w-full rounded-2xl border border-gray-200 dark:border-white/10 bg-gray-50 dark:bg-white/5 px-4 py-3 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                                />
+                            </div>
+
+                            {reviewError && (
+                                <p className="text-xs font-bold text-red-500">{reviewError}</p>
+                            )}
+
+                            <div className="flex justify-end gap-2 pt-2">
+                                <button
+                                    type="button"
+                                    onClick={() => setReviewModalItem(null)}
+                                    className="px-4 py-2.5 rounded-xl text-xs font-bold text-gray-500 hover:bg-gray-100 dark:hover:bg-white/5"
+                                >
+                                    Annuler
+                                </button>
+                                <button
+                                    type="submit"
+                                    disabled={submittingReview}
+                                    className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-xs font-bold uppercase tracking-wider flex items-center gap-2"
+                                >
+                                    {submittingReview && <Loader2 size={14} className="animate-spin" />}
+                                    Publier l'avis
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            )}
         </div>
     );
 };
