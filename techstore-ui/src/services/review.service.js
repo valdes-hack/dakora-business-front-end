@@ -9,7 +9,7 @@ const ReviewService = {
      * Récupérer les avis d'un produit
      */
     getProductReviews: async (productId) => {
-        const response = await api.get(`/products/${productId}/reviews`);
+        const response = await api.get(`/reviews/product/${productId}`);
         return response.data;
     },
 
