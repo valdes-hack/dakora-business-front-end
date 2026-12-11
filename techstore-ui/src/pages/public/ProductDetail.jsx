@@ -215,55 +215,80 @@ const ProductDetail = () => {
                             </p>
                         </div>
 
-                        {/* ATTRIBUTS DYNAMIQUES */}
-                        <div id="product-attributes" className="space-y-8 mb-10">
-                            {Object.entries(optionsMap).map(([title, values]) => {
-                                const isMissing = missingAttrs.includes(title);
-                                return (
-                                <div key={title} className={`space-y-4 p-4 rounded-2xl transition-all ${isMissing ? 'ring-2 ring-red-500/60 bg-red-500/5' : ''}`}>
-                                    <div className="flex justify-between items-center">
-                                        <div className="flex items-center gap-2">
-                                            <h3 className={`text-[10px] font-black uppercase tracking-[0.2em] ${isMissing ? 'text-red-400' : isDark ? 'text-slate-500' : 'text-slate-400'}`}>{title}</h3>
-                                            {isMissing && <span className="text-[10px] text-red-400 font-bold flex items-center gap-1"><AlertCircle size={12}/> Requis</span>}
-                                        </div>
-                                        <span className={`text-[10px] font-bold ${isDark ? 'text-white' : 'text-slate-800'}`}>{selectedAttributes[title]}</span>
-                                    </div>
-                                    <div className="flex flex-wrap gap-3">
-                                        {values.map(val => {
-                                            const isSelected = selectedAttributes[title] === val;
-                                            // Vérifier si cette combinaison est disponible
-                                            const testAttrs = { ...selectedAttributes, [title]: val };
-                                            const matchingVariant = product.variants?.find(v => {
-                                                const vAttrs = parseJSON(v.attributes);
-                                                return Object.entries(testAttrs).every(([k, vv]) => !vAttrs[k] || vAttrs[k] === vv);
-                                            });
-                                            const isUnavailable = product.variants?.length > 0 && !matchingVariant;
-                                            const hasNoStock = matchingVariant && (matchingVariant.stockQty ?? 0) <= 0;
-                                            return (
-                                                <button 
-                                                    key={val}
-                                                    onClick={() => { handleSelectAttribute(title, val); setMissingAttrs(p => p.filter(a => a !== title)); }}
-                                                    disabled={isUnavailable}
-                                                    className={`px-6 py-3 rounded-2xl text-xs font-bold border-2 transition-all relative ${
-                                                        isUnavailable
-                                                        ? 'opacity-30 cursor-not-allowed line-through border-gray-400 text-gray-500'
-                                                        : hasNoStock
-                                                        ? (isDark ? 'border-orange-500/50 text-orange-400' : 'border-orange-300 text-orange-500')
-                                                        : isSelected 
-                                                        ? (isDark ? 'bg-white border-white text-black shadow-lg shadow-white/10' : 'bg-slate-900 border-slate-900 text-white shadow-lg') 
-                                                        : (isDark ? 'border-white/10 text-slate-400 hover:border-white/30 hover:text-white' : 'border-slate-200 text-slate-500 hover:border-slate-400 hover:text-slate-900')
-                                                    }`}
-                                                >
-                                                    {val}
-                                                    {hasNoStock && !isUnavailable && <span className="absolute -top-1.5 -right-1.5 bg-orange-500 text-white text-[8px] font-black px-1 rounded-full">0</span>}
-                                                </button>
-                                            );
-                                        })}
-                                    </div>
+                        {/* SÉLECTEUR DE VARIANTES / DÉCLINAISONS */}
+                        {product.variants && product.variants.length > 0 && (
+                            <div id="product-attributes" className="space-y-3 mb-10">
+                                <div className="flex items-center justify-between">
+                                    <h3 className={`text-[10px] font-black uppercase tracking-[0.2em] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                                        Choisissez votre variante ({product.variants.length})
+                                    </h3>
+                                    {currentVariant && (
+                                        <span className="text-[11px] font-bold text-indigo-500">
+                                            {Number(currentVariant.price || 0).toLocaleString('fr-FR')} FCFA
+                                        </span>
+                                    )}
                                 </div>
-                                );
-                            })}
-                        </div>
+                                <div className="space-y-2.5">
+                                    {product.variants.map((v) => {
+                                        const isSelected = currentVariant?.id === v.id;
+                                        const vAttrs = parseJSON(v.attributes);
+                                        const attrLabel = Object.entries(vAttrs)
+                                            .map(([k, val]) => `${k}: ${val}`)
+                                            .join(' • ') || v.sku || `Variante #${v.id}`;
+                                        const vStock = v.stockQty ?? 0;
+                                        const inCart = (cartItems || []).some(
+                                            (ci) => ci.variantId === v.id || (ci.productId === product.id && ci.variant?.id === v.id)
+                                        );
+
+                                        return (
+                                            <button
+                                                key={v.id}
+                                                type="button"
+                                                onClick={() => {
+                                                    setCurrentVariant(v);
+                                                    setSelectedAttributes(vAttrs);
+                                                    setMissingAttrs([]);
+                                                    if (quantity > vStock && vStock > 0) setQuantity(vStock);
+                                                }}
+                                                className={`w-full text-left p-4 rounded-2xl border-2 transition-all flex items-center justify-between gap-4 ${
+                                                    isSelected
+                                                        ? (isDark ? 'border-indigo-500 bg-indigo-500/10 shadow-lg shadow-indigo-500/10' : 'border-indigo-600 bg-indigo-50 shadow-md')
+                                                        : (isDark ? 'border-white/10 hover:border-white/25 bg-white/[0.02]' : 'border-slate-200 hover:border-slate-300 bg-white')
+                                                }`}
+                                            >
+                                                <div className="flex items-center gap-3 min-w-0">
+                                                    <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 ${
+                                                        isSelected
+                                                            ? 'border-indigo-500 bg-indigo-500'
+                                                            : (isDark ? 'border-slate-600' : 'border-slate-300')
+                                                    }`}>
+                                                        {isSelected && <div className="w-2 h-2 rounded-full bg-white" />}
+                                                    </div>
+                                                    <div className="min-w-0">
+                                                        <p className={`text-xs font-bold truncate ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                                                            {attrLabel}
+                                                        </p>
+                                                        <div className="flex items-center gap-2 mt-1">
+                                                            <span className={`text-[10px] font-bold ${vStock > 0 ? 'text-emerald-500' : 'text-red-500'}`}>
+                                                                {vStock > 0 ? `${vStock} en stock` : 'Rupture de stock'}
+                                                            </span>
+                                                            {inCart && (
+                                                                <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-500">
+                                                                    Dans le panier
+                                                                </span>
+                                                            )}
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                                <span className={`text-sm font-black shrink-0 ${isSelected ? 'text-indigo-500' : (isDark ? 'text-white' : 'text-slate-900')}`}>
+                                                    {Number(v.price || 0).toLocaleString('fr-FR')} FCFA
+                                                </span>
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                            </div>
+                        )}
 
                         {/* QUANTITÉ */}
                         <div className={`mb-10 p-6 rounded-[2rem] flex items-center justify-between border ${isDark ? 'bg-[#161926] border-white/5' : 'bg-white border-slate-100 shadow-sm'}`}>
