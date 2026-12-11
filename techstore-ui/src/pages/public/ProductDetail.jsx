@@ -18,7 +18,8 @@ import ProductReviews from '../../components/product/ProductReviews';
 const ProductDetail = () => {
     const { slug } = useParams();
     const navigate = useNavigate();
-    const { addToCart } = useCart(); 
+    const { addToCart, cart } = useCart();
+    const cartItems = Array.isArray(cart) ? cart : (cart?.items || []);
     const { theme } = useTheme();
     const { notifySuccess, notifyError } = useToast();
     const isDark = theme === 'dark';
