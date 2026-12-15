@@ -102,6 +102,7 @@ export const MENU_GROUPS = [
         items: [
             { icon: <Settings size={20} />,   label: 'Paramètres',    path: '/admin/settings' },
             { icon: <FileText size={20} />,   label: 'À propos (CMS)', path: '/admin/about' },
+            { icon: <Truck size={20} />,      label: 'Zones livraison', path: '/admin/shipping-zones' },
         ]
     },
 ];

@@ -116,6 +116,13 @@ const CATEGORIES = [
             { id: 'layout.sidebar', label: 'Position de la sidebar' },
         ],
     },
+    {
+        id: 'shipping', icon: Truck, label: 'Zones de livraison',
+        desc: 'Villes et localités desservies', color: '#06b6d4',
+        subsections: [
+            { id: 'shipping.zones', label: 'Gérer les zones' },
+        ],
+    },
 ];
 
 // ═══════════════════════════════════════════
@@ -1054,7 +1061,36 @@ const FormCollectionsFilters = ({ formData, setFormData }) => (
     </div>
 );
 
-// ── INTERFACE ADMIN — SIDEBAR ──────────────
+// ── ZONES DE LIVRAISON — lien vers page dédiée ──────────────
+const FormShippingZones = () => {
+    const { theme } = useTheme();
+    const isDark = theme === 'dark';
+    return (
+        <div className="space-y-5">
+            <SectionTitle title="Zones de livraison" desc="Gérez les villes, quartiers et localités desservies." icon={Truck} color="#06b6d4" />
+            <div className={`p-5 rounded-2xl border ${isDark ? 'bg-[#161926] border-white/5' : 'bg-white border-gray-100'} space-y-4`}>
+                <p className="text-sm text-gray-500 dark:text-gray-400 leading-relaxed">
+                    La gestion complète des zones de livraison (ajout, modification, suppression, activation)
+                    est disponible sur la page dédiée.
+                </p>
+                <div className="grid grid-cols-2 gap-3 text-xs text-gray-500 dark:text-gray-400">
+                    {["Ajouter une ville ou un quartier", "Définir les frais par zone", "Activer / désactiver une zone", "Délai de livraison estimé"].map(f => (
+                        <div key={f} className="flex items-center gap-2">
+                            <span className="w-1.5 h-1.5 rounded-full bg-cyan-500 shrink-0" />
+                            {f}
+                        </div>
+                    ))}
+                </div>
+                <a href="/admin/shipping-zones"
+                    className="inline-flex items-center gap-2 px-5 py-3 rounded-2xl bg-cyan-500 hover:bg-cyan-600 text-white text-xs font-black uppercase tracking-wider transition-all shadow-lg shadow-cyan-500/20">
+                    <Truck size={14} />
+                    Gérer les zones de livraison
+                </a>
+            </div>
+        </div>
+    );
+};
+
 const FormLayoutSidebar = () => {
     const { sidebarPosition, updateSidebarPosition } = useAdminLayout();
     const { theme } = useTheme();
@@ -1205,6 +1241,7 @@ const FORM_MAP = {
     'advanced.maintenance':   FormAdvancedMaintenance,
     'advanced.security':      FormAdvancedSecurity,
     'layout.sidebar':         FormLayoutSidebar,
+    'shipping.zones':         FormShippingZones,
 };
 
 const ActiveForm = (props) => {
