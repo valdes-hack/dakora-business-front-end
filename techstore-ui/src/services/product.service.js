@@ -142,7 +142,7 @@ getPromotions: async () => {
     const cached = getFastCache(cacheKey);
     if (cached) {
         // Revalidation silencieuse en arrière-plan
-        api.get('products', { params: { page: 0, size: 50 } }).then(response => {
+        api.get('products', { params: { page: 0, size: 250 } }).then(response => {
             if (response.data?.status === 'success') {
                 const list = response.data.data?.content || response.data.data || [];
                 const promoList = list.filter(p => p.discountPrice && Number(p.discountPrice) > 0 && Number(p.discountPrice) < Number(p.basePrice));
@@ -153,7 +153,7 @@ getPromotions: async () => {
     }
     try {
         const response = await api.get('products', {
-            params: { page: 0, size: 50 }
+            params: { page: 0, size: 250 }
         });
         if (response.data && response.data.status === 'success') {
             const list = response.data.data?.content || response.data.data || [];
