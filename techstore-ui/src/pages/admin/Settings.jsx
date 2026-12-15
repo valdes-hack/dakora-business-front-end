@@ -18,6 +18,7 @@ import { useToast } from '../../context/ToastContext';
 import { useStockConfig } from '../../context/StockConfigContext';
 import { getFullImageUrl } from '../../utils/imageUtils';
 import { motion, AnimatePresence } from 'framer-motion';
+import { useAdminLayout } from '../../context/AdminLayoutContext';
 
 // ═══════════════════════════════════════════
 // CATEGORIES DU PANNEAU DROIT
@@ -106,6 +107,13 @@ const CATEGORIES = [
         subsections: [
             { id: 'advanced.maintenance', label: 'Mode maintenance' },
             { id: 'advanced.security',    label: 'Sécurité & Sessions' },
+        ],
+    },
+    {
+        id: 'layout', icon: LayoutGrid, label: 'Interface Admin',
+        desc: 'Position et apparence de la navigation', color: '#7c3aed',
+        subsections: [
+            { id: 'layout.sidebar', label: 'Position de la sidebar' },
         ],
     },
 ];
@@ -1046,6 +1054,130 @@ const FormCollectionsFilters = ({ formData, setFormData }) => (
     </div>
 );
 
+// ── INTERFACE ADMIN — SIDEBAR ──────────────
+const FormLayoutSidebar = () => {
+    const { sidebarPosition, updateSidebarPosition } = useAdminLayout();
+    const { theme } = useTheme();
+    const isDark = theme === 'dark';
+
+    const options = [
+        {
+            value: 'vertical',
+            label: 'Verticale',
+            desc: 'Sidebar classique sur le côté gauche de l\'écran.',
+            preview: (
+                <svg viewBox="0 0 80 56" className="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    {/* Fond */}
+                    <rect width="80" height="56" rx="6" fill={isDark ? '#0b0e14' : '#f4f7fe'} />
+                    {/* Sidebar gauche */}
+                    <rect x="0" y="0" width="18" height="56" rx="4" fill={isDark ? '#161926' : '#e0e7ff'} />
+                    <rect x="3" y="4" width="12" height="3" rx="1.5" fill="#6366f1" />
+                    <rect x="3" y="10" width="8" height="2" rx="1" fill={isDark ? '#374151' : '#c7d2fe'} />
+                    <rect x="3" y="14" width="10" height="2" rx="1" fill={isDark ? '#374151' : '#c7d2fe'} />
+                    <rect x="3" y="18" width="7" height="2" rx="1" fill={isDark ? '#374151' : '#c7d2fe'} />
+                    <rect x="3" y="22" width="9" height="2" rx="1" fill={isDark ? '#374151' : '#c7d2fe'} />
+                    {/* Zone contenu */}
+                    <rect x="22" y="4" width="54" height="8" rx="3" fill={isDark ? '#1e2535' : '#e2e8f0'} />
+                    <rect x="22" y="16" width="25" height="16" rx="3" fill={isDark ? '#161926' : '#e2e8f0'} />
+                    <rect x="51" y="16" width="25" height="16" rx="3" fill={isDark ? '#161926' : '#e2e8f0'} />
+                    <rect x="22" y="36" width="54" height="12" rx="3" fill={isDark ? '#161926' : '#e2e8f0'} />
+                </svg>
+            ),
+        },
+        {
+            value: 'horizontal',
+            label: 'Horizontale',
+            desc: 'Barre de navigation fixée en bas de l\'écran, style mobile.',
+            preview: (
+                <svg viewBox="0 0 80 56" className="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    {/* Fond */}
+                    <rect width="80" height="56" rx="6" fill={isDark ? '#0b0e14' : '#f4f7fe'} />
+                    {/* Zone contenu */}
+                    <rect x="4" y="4" width="72" height="8" rx="3" fill={isDark ? '#1e2535' : '#e2e8f0'} />
+                    <rect x="4" y="16" width="33" height="18" rx="3" fill={isDark ? '#161926' : '#e2e8f0'} />
+                    <rect x="41" y="16" width="35" height="18" rx="3" fill={isDark ? '#161926' : '#e2e8f0'} />
+                    {/* Barre bas */}
+                    <rect x="0" y="44" width="80" height="12" rx="4" fill={isDark ? '#161926' : '#e0e7ff'} />
+                    {/* Icônes barre bas */}
+                    <rect x="6"  y="47" width="10" height="6" rx="2" fill="#6366f1" />
+                    <rect x="22" y="47" width="10" height="6" rx="2" fill={isDark ? '#374151' : '#c7d2fe'} />
+                    <rect x="38" y="47" width="10" height="6" rx="2" fill={isDark ? '#374151' : '#c7d2fe'} />
+                    <rect x="54" y="47" width="10" height="6" rx="2" fill={isDark ? '#374151' : '#c7d2fe'} />
+                    <rect x="68" y="47" width="8"  height="6" rx="2" fill={isDark ? '#374151' : '#c7d2fe'} />
+                </svg>
+            ),
+        },
+    ];
+
+    return (
+        <div className="space-y-6">
+            <SectionTitle
+                title="Position de la sidebar"
+                desc="Choisissez comment la navigation est affichée dans l'interface d'administration."
+                icon={LayoutGrid}
+                color="#7c3aed"
+            />
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {options.map(opt => {
+                    const isSelected = sidebarPosition === opt.value;
+                    return (
+                        <button
+                            key={opt.value}
+                            type="button"
+                            onClick={() => updateSidebarPosition(opt.value)}
+                            className={`group relative flex flex-col rounded-2xl border-2 overflow-hidden transition-all text-left
+                                ${isSelected
+                                    ? 'border-indigo-500 shadow-lg shadow-indigo-500/20'
+                                    : isDark
+                                        ? 'border-white/10 hover:border-white/30'
+                                        : 'border-gray-200 hover:border-indigo-300'
+                                }`}
+                        >
+                            {/* Aperçu visuel */}
+                            <div className={`w-full aspect-video p-3 ${isDark ? 'bg-[#0b0e14]' : 'bg-slate-50'}`}>
+                                {opt.preview}
+                            </div>
+
+                            {/* Libellé */}
+                            <div className={`px-4 py-3 flex items-start gap-3 ${
+                                isDark ? 'bg-[#161926]' : 'bg-white'
+                            }`}>
+                                <span className={`mt-0.5 w-4 h-4 rounded-full border-2 shrink-0 flex items-center justify-center transition-colors ${
+                                    isSelected
+                                        ? 'border-indigo-500 bg-indigo-500'
+                                        : isDark ? 'border-white/30' : 'border-gray-300'
+                                }`}>
+                                    {isSelected && <span className="w-1.5 h-1.5 rounded-full bg-white" />}
+                                </span>
+                                <div>
+                                    <p className={`text-sm font-black ${isDark ? 'text-white' : 'text-slate-800'}`}>
+                                        {opt.label}
+                                    </p>
+                                    <p className="text-xs mt-0.5 text-gray-500">{opt.desc}</p>
+                                </div>
+                            </div>
+
+                            {/* Badge actif */}
+                            {isSelected && (
+                                <span className="absolute top-2 right-2 text-[9px] font-black px-2 py-0.5 rounded-full bg-indigo-500 text-white uppercase tracking-wider">
+                                    Actif
+                                </span>
+                            )}
+                        </button>
+                    );
+                })}
+            </div>
+
+            <div className={`p-4 rounded-xl border text-xs text-gray-500 ${
+                isDark ? 'bg-indigo-500/5 border-indigo-500/20' : 'bg-indigo-50 border-indigo-100'
+            }`}>
+                ⚡ Le changement s'applique immédiatement. La préférence est sauvegardée et conservée après déconnexion.
+            </div>
+        </div>
+    );
+};
+
 const FORM_MAP = {
     'collections.display': FormCollectionsDisplay,
     'collections.banner':  FormCollectionsBanner,
@@ -1072,6 +1204,7 @@ const FORM_MAP = {
     'seo.social':             FormSeoSocial,
     'advanced.maintenance':   FormAdvancedMaintenance,
     'advanced.security':      FormAdvancedSecurity,
+    'layout.sidebar':         FormLayoutSidebar,
 };
 
 const ActiveForm = (props) => {

@@ -11,6 +11,7 @@ import TopProgressBar from './components/common/TopProgressBar';
 import { ThemeProvider } from './context/ThemeContext';
 import { AppProvider } from './context/AppContext';
 import { StockConfigProvider } from './context/StockConfigContext';
+import { AdminLayoutProvider } from './context/AdminLayoutContext';
 import { useLocation } from 'react-router-dom';
 import useVisitorTracking from './hooks/useVisitorTracking';
 
@@ -39,15 +40,17 @@ function App() {
     <ThemeProvider>
       <AppProvider>
         <StockConfigProvider>
-          <BrowserRouter>
-            <AuthProvider>
-              <CartProvider>
-                <ToastProvider>
-                  <AppContent />
-                </ToastProvider>
-              </CartProvider>
-            </AuthProvider>
-          </BrowserRouter>
+          <AdminLayoutProvider>
+            <BrowserRouter>
+              <AuthProvider>
+                <CartProvider>
+                  <ToastProvider>
+                    <AppContent />
+                  </ToastProvider>
+                </CartProvider>
+              </AuthProvider>
+            </BrowserRouter>
+          </AdminLayoutProvider>
         </StockConfigProvider>
       </AppProvider>
     </ThemeProvider>
