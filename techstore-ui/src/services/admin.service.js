@@ -45,7 +45,7 @@ const AdminService = {
     // ==========================================
 
     getAdminProducts: async () => {
-        const response = await api.get('/admin/products');
+        const response = await api.get('/admin/products', { params: { page: 0, size: 500 } });
         return response.data;
     },
 

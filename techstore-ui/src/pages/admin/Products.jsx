@@ -244,16 +244,6 @@ const AdminProducts = () => {
                             <span>{isFilterOpen ? 'Fermer' : 'Filtres'}</span>
                         </button>
 
-                        {products.length > 0 && (
-                            <button
-                                onClick={handlePurgeAll}
-                                className="px-5 py-3 rounded-2xl font-black text-xs uppercase tracking-wider transition-all border border-rose-500/30 text-rose-500 hover:bg-rose-500/10 active:scale-95 flex items-center gap-2"
-                                title="Supprimer tous les produits existants"
-                            >
-                                <Trash2 size={16} />
-                                <span>Vider le catalogue</span>
-                            </button>
-                        )}
                         <button 
                             onClick={() => { setSelectedProduct(null); setShowForm(true); }} 
                             className="bg-[#10b981] text-[#0b0e14] px-8 py-3 rounded-2xl font-black hover:scale-105 transition-all shadow-lg text-xs uppercase whitespace-nowrap"
@@ -375,7 +365,7 @@ const AdminProducts = () => {
                                             </div>
                                         </td>
                                         <td className="p-6">
-                                            <p className={`font-black text-lg ${isDark ? 'text-white' : 'text-slate-800'}`}>{p.name}</p>
+                                            <p className={`font-bold text-xs max-w-[200px] truncate ${isDark ? 'text-white' : 'text-slate-800'}`} title={p.name}>{p.name}</p>
                                             <p className="text-[10px] font-bold text-slate-500 uppercase">{p.brand}</p>
                                         </td>
                                         <td className="p-6 text-center">
