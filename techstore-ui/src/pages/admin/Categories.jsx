@@ -179,18 +179,6 @@ const Categories = () => {
                             <button onClick={() => setViewType('list')} className={`p-2.5 rounded-xl transition-all ${viewType === 'list' ? 'bg-indigo-600 text-white shadow-lg' : 'text-slate-400'}`}><List size={20}/></button>
                         </div>
 
-                        {/* BOUTON PURGE (VIDER TOUT) */}
-                        {categories.length > 0 && (
-                            <button 
-                                onClick={handlePurgeAll}
-                                title="Supprimer toutes les catégories de la liste"
-                                className="bg-red-500/10 hover:bg-red-500 text-red-500 hover:text-white border border-red-500/30 px-5 py-4 rounded-2xl font-black transition-all text-xs uppercase tracking-widest flex items-center gap-2"
-                            >
-                                <Trash2 size={16} />
-                                <span>Vider les catégories ({categories.length})</span>
-                            </button>
-                        )}
-
                         {/* BOUTON CRÉER NOUVEAU */}
                         <button 
                             onClick={() => { setSelectedCategory(null); setShowForm(true); }} 

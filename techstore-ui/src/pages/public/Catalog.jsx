@@ -72,9 +72,9 @@ const Catalog = () => {
         try {
             let res;
             if (slug) {
-                res = await ProductService.getByCategory(slug, 0, 50);
+                res = await ProductService.getByCategory(slug, 0, 250);
             } else {
-                res = await ProductService.getAll(0, 50);
+                res = await ProductService.getAll(0, 250);
             }
 
             if (res && res.status === 'success') {

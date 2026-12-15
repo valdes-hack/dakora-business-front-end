@@ -228,11 +228,11 @@ const Home = () => {
     if (settings?.heroVideoUrl) {
         heroSlides.push({
             type: 'video',
-            badge: "L'Expérience DAKORA BUSINESS",
-            title: settings.siteName || "DAKORA BUSINESS",
-            subtitle: "Équipements, Motopompes & Machines Agricoles.",
+            badge: settings.heroBadgeText || "L'Expérience DAKORA BUSINESS",
+            title: settings.heroTitle || settings.siteName || "DAKORA BUSINESS",
+            subtitle: settings.heroSubtitle || "Équipements, Motopompes & Machines Agricoles.",
             cta: "Découvrir",
-            ctaLink: "/catalog",
+            ctaLink: settings.heroCtaUrl || "/catalog",
             video: getFullImageUrl(settings.heroVideoUrl),
             accent: "from-indigo-500 to-purple-600",
         });
@@ -242,11 +242,11 @@ const Home = () => {
         settings.heroImagesUrls.forEach((url, i) => {
             heroSlides.push({
                 type: 'image',
-                badge: i === 0 ? "Sélection Officielle" : "Découverte",
-                title: settings.siteName || "DAKORA BUSINESS",
-                subtitle: "Votre référence en matériel et machines agricoles au Cameroun.",
+                badge: settings.heroBadgeText || (i === 0 ? "Sélection Officielle" : "Découverte"),
+                title: settings.heroTitle || settings.siteName || "DAKORA BUSINESS",
+                subtitle: settings.heroSubtitle || "Votre référence en matériel et machines agricoles au Cameroun.",
                 cta: "Découvrir",
-                ctaLink: "/catalog",
+                ctaLink: settings.heroCtaUrl || "/catalog",
                 image: getFullImageUrl(url),
                 accent: ["from-indigo-500 to-purple-600", "from-blue-500 to-cyan-600"][i % 2],
             });
@@ -254,11 +254,11 @@ const Home = () => {
     } else if (settings?.heroImageUrl) {
         heroSlides.push({
             type: 'image',
-            badge: "Sélection Officielle",
-            title: settings.siteName || "DAKORA BUSINESS",
-            subtitle: "Votre référence en matériel et machines agricoles au Cameroun.",
+            badge: settings.heroBadgeText || "Sélection Officielle",
+            title: settings.heroTitle || settings.siteName || "DAKORA BUSINESS",
+            subtitle: settings.heroSubtitle || "Votre référence en matériel et machines agricoles au Cameroun.",
             cta: "Découvrir",
-            ctaLink: "/catalog",
+            ctaLink: settings.heroCtaUrl || "/catalog",
             image: getFullImageUrl(settings.heroImageUrl),
             accent: "from-indigo-500 to-purple-600",
         });
@@ -267,11 +267,11 @@ const Home = () => {
     if (heroSlides.length === 0) {
         heroSlides.push({
             type: 'image',
-            badge: "DAKORA Sélection 2026",
-            title: "Équipements Agricoles Professionnels",
-            subtitle: "Motopompes, motoculteurs, systèmes d'irrigation, groupes électrogènes et énergie solaire.",
+            badge: settings?.heroBadgeText || "DAKORA Sélection 2026",
+            title: settings?.heroTitle || settings?.siteName || "Équipements Agricoles Professionnels",
+            subtitle: settings?.heroSubtitle || "Motopompes, motoculteurs, systèmes d'irrigation, groupes électrogènes et énergie solaire.",
             cta: "Explorer",
-            ctaLink: "/catalog",
+            ctaLink: settings?.heroCtaUrl || "/catalog",
             image: "https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=2000&q=80",
             accent: "from-indigo-500 to-purple-600",
         });
@@ -382,7 +382,15 @@ const Home = () => {
                             </div>
 
                             <h1 className="text-5xl sm:text-6xl md:text-7xl lg:text-8xl font-black tracking-tighter text-white leading-[0.9] pb-2">
-                                {slide.title}
+                                {settings?.heroShowAnimatedBrand !== false ? (
+                                    <AnimatedHeroBrand
+                                        key={`${currentHeroSlide}-${slide.title}-${settings?.heroAnimationType || 'typewriter'}`}
+                                        text={slide.title}
+                                        animationType={settings?.heroAnimationType || 'typewriter'}
+                                    />
+                                ) : (
+                                    slide.title
+                                )}
                             </h1>
 
                             <p className="mt-4 sm:mt-6 text-base sm:text-lg text-white/70 max-w-xl leading-relaxed">

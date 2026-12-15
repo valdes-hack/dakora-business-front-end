@@ -55,7 +55,7 @@ const ProductReviews = ({ productId }) => {
             await ReviewService.createReview({
                 productId,
                 rating,
-                comment
+                body: comment.trim()
             });
             
             // Réinitialiser le formulaire
@@ -65,10 +65,10 @@ const ProductReviews = ({ productId }) => {
             // Recharger les avis
             await fetchReviews();
             
-            alert('Merci pour votre avis ! Il sera publié après modération.');
+            alert('Merci pour votre avis ! Il a bien été publié.');
         } catch (error) {
             console.error('Failed to submit review:', error);
-            alert('Erreur lors de l\'envoi de votre avis');
+            alert(error.response?.data?.message || "Erreur lors de l'envoi de votre avis");
         } finally {
             setSubmitting(false);
         }
