@@ -52,6 +52,10 @@ const AdminProducts = () => {
         }
     };
 
+    const [previewProduct, setPreviewProduct] = useState(null);
+    const [pageSize, setPageSize] = useState(10);
+    const [currentPage, setCurrentPage] = useState(1);
+
     // FONCTION DE CHARGEMENT RÉACTIVE (0ms + Revalidation silencieuse)
     const loadData = async (isBackground = false) => {
         if (!isBackground && products.length === 0) {
@@ -344,7 +348,7 @@ const AdminProducts = () => {
                                 </tr>
                             </thead>
                             <tbody className={`divide-y ${isDark ? 'divide-white/5' : 'divide-slate-100'}`}>
-                                {filteredList.map((p) => {
+                                {filteredList.slice((currentPage - 1) * pageSize, currentPage * pageSize).map((p) => {
                                     const isSelected = selectedIds.includes(p.id);
                                     return (
                                     <tr 
@@ -435,15 +439,13 @@ const AdminProducts = () => {
                                         <td className="p-6 text-right space-x-2 whitespace-nowrap">
                                             <button 
                                                 type="button"
-                                                onClick={() => handleToggleStatus(p)} 
-                                                title={p.isActive !== false ? "Retirer de la ligne" : "Mettre en ligne"}
+                                                onClick={() => setPreviewProduct(p)} 
+                                                title="Aperçu complet du produit"
                                                 className={`p-2.5 rounded-xl border transition-all ${
-                                                    p.isActive !== false 
-                                                        ? (isDark ? 'border-white/5 text-emerald-400 hover:border-emerald-400 hover:bg-emerald-500/10' : 'border-slate-200 text-emerald-600 hover:bg-emerald-50')
-                                                        : (isDark ? 'border-white/5 text-slate-400 hover:border-slate-400 hover:bg-white/5' : 'border-slate-200 text-slate-400 hover:bg-slate-50')
+                                                    isDark ? 'border-white/5 text-emerald-400 hover:border-emerald-400 hover:bg-emerald-500/10' : 'border-slate-200 text-emerald-600 hover:bg-emerald-50'
                                                 }`}
                                             >
-                                                {p.isActive !== false ? <Eye size={16}/> : <EyeOff size={16}/>}
+                                                <Eye size={16}/>
                                             </button>
                                             <button onClick={() => { setSelectedProduct(p); setShowForm(true); }} className={`p-2.5 rounded-xl border transition-all ${isDark ? 'border-white/5 text-indigo-400 hover:border-indigo-400' : 'border-slate-200 text-indigo-600 hover:bg-indigo-50'}`}><Edit2 size={16}/></button>
                                             <button onClick={() => handleDelete(p.id)} className={`p-2.5 rounded-xl border transition-all ${isDark ? 'border-white/5 text-red-400 hover:border-red-400' : 'border-slate-200 text-red-600 hover:bg-red-50'}`}><Trash2 size={16}/></button>
@@ -454,8 +456,172 @@ const AdminProducts = () => {
                             </tbody>
                         </table>
                     </div>
+
+                    {/* BARRE COMPTEUR & PAGINATION */}
+                    <div className={`px-6 py-4 border-t flex flex-col sm:flex-row items-center justify-between gap-4 text-xs ${
+                        isDark ? 'border-white/5 text-slate-400' : 'border-slate-100 text-slate-500'
+                    }`}>
+                        <div className="flex items-center gap-2">
+                            <span>Affichage de</span>
+                            <select
+                                value={pageSize}
+                                onChange={(e) => { setPageSize(Number(e.target.value)); setCurrentPage(1); }}
+                                className={`px-2.5 py-1.5 rounded-xl border font-bold focus:outline-none ${
+                                    isDark ? 'bg-[#0b0e14] border-white/10 text-white' : 'bg-slate-50 border-slate-200 text-slate-800'
+                                }`}
+                            >
+                                {[10, 25, 50, 100].map(sz => (
+                                    <option key={sz} value={sz}>{sz}</option>
+                                ))}
+                            </select>
+                            <span>produits par page</span>
+                        </div>
+
+                        <div className="font-bold">
+                            Affichage de {filteredList.length === 0 ? 0 : (currentPage - 1) * pageSize + 1} à {Math.min(currentPage * pageSize, filteredList.length)} sur {filteredList.length} produits
+                        </div>
+
+                        <div className="flex items-center gap-1.5">
+                            <button
+                                type="button"
+                                disabled={currentPage <= 1}
+                                onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+                                className={`px-3 py-1.5 rounded-xl border font-bold disabled:opacity-30 ${
+                                    isDark ? 'border-white/10 hover:bg-white/5 text-white' : 'border-slate-200 hover:bg-slate-100 text-slate-800'
+                                }`}
+                            >
+                                ‹
+                            </button>
+                            <span className="px-3 py-1.5 rounded-xl bg-indigo-600 text-white font-black">
+                                {currentPage} / {Math.max(1, Math.ceil(filteredList.length / pageSize))}
+                            </span>
+                            <button
+                                type="button"
+                                disabled={currentPage >= Math.ceil(filteredList.length / pageSize)}
+                                onClick={() => setCurrentPage(p => Math.min(Math.ceil(filteredList.length / pageSize), p + 1))}
+                                className={`px-3 py-1.5 rounded-xl border font-bold disabled:opacity-30 ${
+                                    isDark ? 'border-white/10 hover:bg-white/5 text-white' : 'border-slate-200 hover:bg-slate-100 text-slate-800'
+                                }`}
+                            >
+                                ›
+                            </button>
+                        </div>
+                    </div>
                 </div>
             </div>
+
+            {/* MODAL APERÇU COMPLET DU PRODUIT (OEIL) */}
+            {previewProduct && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-fade-in">
+                    <div className={`relative w-full max-w-3xl rounded-3xl p-6 sm:p-8 border shadow-2xl overflow-hidden max-h-[90vh] flex flex-col ${
+                        isDark ? 'bg-[#161926] border-white/10 text-white' : 'bg-white border-slate-200 text-slate-800'
+                    }`}>
+                        <div className="flex items-start justify-between pb-4 border-b border-white/10">
+                            <div>
+                                <span className="text-[10px] font-black uppercase tracking-widest text-indigo-400">
+                                    {previewProduct.categoryName || 'Sans catégorie'} • {previewProduct.sku || `#${previewProduct.id}`}
+                                </span>
+                                <h3 className="text-xl font-black mt-1">{previewProduct.name}</h3>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => setPreviewProduct(null)}
+                                className="p-2 rounded-xl hover:bg-white/10 text-slate-400 hover:text-white"
+                            >
+                                <X size={20} />
+                            </button>
+                        </div>
+
+                        <div className="overflow-y-auto py-5 space-y-5 flex-1">
+                            {previewProduct.images && previewProduct.images.length > 0 && (
+                                <div className="flex gap-3 overflow-x-auto pb-2">
+                                    {previewProduct.images.map((img, i) => (
+                                        <img
+                                            key={i}
+                                            src={getFullImageUrl(img.url)}
+                                            alt={previewProduct.name}
+                                            className="w-24 h-24 rounded-2xl object-cover border border-white/10 shrink-0"
+                                        />
+                                    ))}
+                                </div>
+                            )}
+
+                            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                                <div className={`p-3.5 rounded-2xl border ${isDark ? 'bg-white/[0.03] border-white/5' : 'bg-slate-50 border-slate-100'}`}>
+                                    <p className="text-[10px] font-bold uppercase text-slate-400">Prix de base</p>
+                                    <p className="text-base font-black text-indigo-400 mt-0.5">{Number(previewProduct.basePrice || 0).toLocaleString('fr-FR')} F</p>
+                                </div>
+                                <div className={`p-3.5 rounded-2xl border ${isDark ? 'bg-white/[0.03] border-white/5' : 'bg-slate-50 border-slate-100'}`}>
+                                    <p className="text-[10px] font-bold uppercase text-slate-400">Stock total</p>
+                                    <p className="text-base font-black text-emerald-400 mt-0.5">{previewProduct.stockQty ?? 0} unités</p>
+                                </div>
+                                <div className={`p-3.5 rounded-2xl border ${isDark ? 'bg-white/[0.03] border-white/5' : 'bg-slate-50 border-slate-100'}`}>
+                                    <p className="text-[10px] font-bold uppercase text-slate-400">Statut</p>
+                                    <p className={`text-base font-black mt-0.5 ${previewProduct.isActive !== false ? 'text-emerald-400' : 'text-slate-400'}`}>
+                                        {previewProduct.isActive !== false ? 'En ligne' : 'Hors ligne'}
+                                    </p>
+                                </div>
+                            </div>
+
+                            {previewProduct.description && (
+                                <div>
+                                    <p className="text-[10px] font-black uppercase tracking-wider text-slate-400 mb-1.5">Description</p>
+                                    <p className={`text-xs leading-relaxed ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>
+                                        {previewProduct.description}
+                                    </p>
+                                </div>
+                            )}
+
+                            {previewProduct.variants && previewProduct.variants.length > 0 && (
+                                <div>
+                                    <p className="text-[10px] font-black uppercase tracking-wider text-slate-400 mb-2">
+                                        Déclinaisons ({previewProduct.variants.length})
+                                    </p>
+                                    <div className="space-y-2">
+                                        {previewProduct.variants.map((v, idx) => (
+                                            <div key={v.id || idx} className={`flex items-center justify-between p-3 rounded-xl border text-xs ${
+                                                isDark ? 'bg-white/[0.02] border-white/5' : 'bg-slate-50 border-slate-100'
+                                            }`}>
+                                                <span className="font-bold truncate pr-3">
+                                                    {Object.entries(parseAttributes(v.attributes)).map(([k, val]) => `${k}: ${val}`).join(' • ') || v.skuVariant}
+                                                </span>
+                                                <div className="flex items-center gap-3 shrink-0">
+                                                    <span className="text-emerald-400 font-bold">{v.stockQty ?? 0} en stock</span>
+                                                    <span className="font-black text-indigo-400">{Number(v.price || 0).toLocaleString('fr-FR')} F</span>
+                                                </div>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                            )}
+                        </div>
+
+                        <div className="pt-4 border-t border-white/10 flex items-center justify-between gap-3">
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    handleToggleStatus(previewProduct);
+                                    setPreviewProduct(prev => prev ? { ...prev, isActive: prev.isActive === false } : null);
+                                }}
+                                className={`px-5 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-2 transition-all ${
+                                    previewProduct.isActive !== false
+                                        ? 'bg-amber-500/15 text-amber-400 hover:bg-amber-500/25'
+                                        : 'bg-emerald-500/15 text-emerald-400 hover:bg-emerald-500/25'
+                                }`}
+                            >
+                                {previewProduct.isActive !== false ? <><EyeOff size={15} /> Désactiver (Hors ligne)</> : <><Eye size={15} /> Activer (En ligne)</>}
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => setPreviewProduct(null)}
+                                className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black uppercase tracking-wider"
+                            >
+                                Fermer
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
 
             {/* MODAL APERÇU DES DÉCLINAISONS / VARIANTES */}
             {selectedVariantProduct && (
