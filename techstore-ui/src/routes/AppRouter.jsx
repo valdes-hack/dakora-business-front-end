@@ -64,6 +64,7 @@ const AdminSkeleton = () => (
 const Home             = lazy(() => import('../pages/public/Home'));
 const Login            = lazy(() => import('../pages/auth/Login'));
 const Register         = lazy(() => import('../pages/auth/Register'));
+const ForgotPassword   = lazy(() => import('../pages/auth/ForgotPassword'));
 const Catalog          = lazy(() => import('../pages/public/Catalog'));
 const Promotions       = lazy(() => import('../pages/public/Promotions'));
 const ProductDetail    = lazy(() => import('../pages/public/ProductDetail'));
@@ -96,6 +97,7 @@ const HistoryPage      = lazy(() => import('../pages/admin/HistoryPage'));
 const StatsPage        = lazy(() => import('../pages/admin/StatsPage'));
 const Visitors         = lazy(() => import('../pages/admin/Visitors'));
 const Reviews          = lazy(() => import('../pages/admin/Reviews'));
+const ShippingZonesAdmin = lazy(() => import('../pages/admin/ShippingZones'));
 
 const AppRouter = () => {
     return (
@@ -104,6 +106,7 @@ const AppRouter = () => {
             <Route path="/" element={<Suspense fallback={<PageSkeleton />}><Home /></Suspense>} />
             <Route path="/login" element={<Suspense fallback={<PageSkeleton />}><Login /></Suspense>} />
             <Route path="/register" element={<Suspense fallback={<PageSkeleton />}><Register /></Suspense>} />
+            <Route path="/forgot-password" element={<Suspense fallback={<PageSkeleton />}><ForgotPassword /></Suspense>} />
             <Route path="/catalog" element={<Suspense fallback={<PageSkeleton />}><Catalog /></Suspense>} />
             <Route path="/promotions" element={<Suspense fallback={<PageSkeleton />}><Promotions /></Suspense>} />
             <Route path="/category/:slug" element={<Suspense fallback={<PageSkeleton />}><Catalog /></Suspense>} />
@@ -146,6 +149,7 @@ const AppRouter = () => {
                 <Route path="stats" element={<StatsPage />} />
                 <Route path="visitors" element={<Visitors />} />
                 <Route path="reviews" element={<Reviews />} />
+                <Route path="shipping-zones" element={<ShippingZonesAdmin />} />
             </Route>
 
             {/* 3b. PAGES D'INFORMATION (liens du pied de page) */}

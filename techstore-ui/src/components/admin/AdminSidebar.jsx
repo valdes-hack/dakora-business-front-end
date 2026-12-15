@@ -1,15 +1,17 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
     LayoutDashboard, Box, Users, ShoppingCart,
     BarChart3, Settings, Sun, Moon,
     ChevronLeft, ChevronRight, X, Layers, Truck,
     PackagePlus, LogOut, Globe, Lock, Flame,
-    LayoutGrid, Star, Clock, FileText, Info, Activity
+    LayoutGrid, Star, Clock, FileText, Info, Activity,
+    MoreHorizontal
 } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
 import { useStockConfig } from '../../context/StockConfigContext';
+import { useAdminLayout } from '../../context/AdminLayoutContext';
 import logoImg from '../../assets/logo.jpeg';
 
 // ─── COMPOSANT AVATAR AVEC CERCEAUX ──────────────────────────────
@@ -57,7 +59,7 @@ export const UserAvatar = ({ user, isAdmin, size = 36 }) => {
 };
 
 // ─── GROUPES DE LA SIDEBAR ────────────────────────────────────────
-const MENU_GROUPS = [
+export const MENU_GROUPS = [
     {
         label: 'Principal',
         items: [
@@ -100,11 +102,162 @@ const MENU_GROUPS = [
         items: [
             { icon: <Settings size={20} />,   label: 'Paramètres',    path: '/admin/settings' },
             { icon: <FileText size={20} />,   label: 'À propos (CMS)', path: '/admin/about' },
+            { icon: <Truck size={20} />,      label: 'Zones livraison', path: '/admin/shipping-zones' },
         ]
     },
 ];
 
-// ─── COMPOSANT PRINCIPAL ──────────────────────────────────────────
+// Aplatir tous les items dans une liste ordonnée pour la barre horizontale
+const ALL_ITEMS = MENU_GROUPS.flatMap(g => g.items);
+
+// Les 4 premiers items apparaissent directement, le reste va dans « Plus »
+const HORIZONTAL_MAIN_COUNT = 4;
+
+// ─── BARRE DE NAVIGATION HORIZONTALE (BAS DE L'ÉCRAN) ────────────
+const AdminBottomBar = () => {
+    const { theme } = useTheme();
+    const { logout, user } = useAuth();
+    const { stockConfig } = useStockConfig();
+    const location = useLocation();
+    const navigate = useNavigate();
+    const isDark = theme === 'dark';
+
+    const [moreOpen, setMoreOpen] = useState(false);
+
+    const mainItems = ALL_ITEMS.slice(0, HORIZONTAL_MAIN_COUNT);
+    const extraItems = ALL_ITEMS.slice(HORIZONTAL_MAIN_COUNT);
+
+    const isActive = (path) =>
+        location.pathname === path ||
+        (path !== '/admin' && location.pathname.startsWith(path));
+
+    const renderItem = (item, inMore = false) => {
+        const active = isActive(item.path);
+        const isBlocked = item.isBlockedKey && stockConfig.requiresConfig && !stockConfig.isConfigured;
+
+        const baseClass = inMore
+            ? `flex items-center gap-3 px-4 py-3 rounded-2xl text-xs font-bold transition-all w-full ${
+                active
+                    ? 'bg-gradient-to-r from-indigo-600 to-indigo-500 text-white'
+                    : isDark
+                        ? 'text-gray-400 hover:text-white hover:bg-white/5'
+                        : 'text-slate-600 hover:text-slate-900 hover:bg-gray-100'
+              } ${isBlocked ? 'opacity-50' : ''}`
+            : `flex flex-col items-center justify-center gap-1 py-1 px-2 rounded-2xl transition-all min-w-[56px] flex-1 ${
+                active
+                    ? 'text-indigo-500'
+                    : isDark
+                        ? 'text-gray-500 hover:text-gray-300'
+                        : 'text-slate-400 hover:text-slate-700'
+              } ${isBlocked ? 'opacity-50' : ''}`;
+
+        const content = inMore ? (
+            <>
+                <span className={`shrink-0 ${item.iconClass || ''}`}>{item.icon}</span>
+                <span>{item.label}</span>
+                {isBlocked && <Lock size={10} className="ml-auto text-amber-500" />}
+            </>
+        ) : (
+            <>
+                <span className={`relative shrink-0 ${item.iconClass || ''}`}>
+                    {item.icon}
+                    {isBlocked && <Lock size={9} className="absolute -top-1 -right-1 text-amber-500" />}
+                </span>
+                <span className="text-[9px] font-bold leading-tight text-center truncate w-full">{item.label}</span>
+                {active && !inMore && (
+                    <span className="w-1 h-1 rounded-full bg-indigo-500 mt-0.5" />
+                )}
+            </>
+        );
+
+        if (isBlocked) {
+            return (
+                <button key={item.path} onClick={() => { navigate('/admin/settings?tab=stock'); setMoreOpen(false); }}
+                    className={baseClass} title="Stock désactivé">
+                    {content}
+                </button>
+            );
+        }
+
+        return (
+            <Link key={item.path} to={item.path} className={baseClass}
+                onClick={() => setMoreOpen(false)}>
+                {content}
+            </Link>
+        );
+    };
+
+    return (
+        <>
+            {/* Overlay menu "Plus" */}
+            {moreOpen && (
+                <div className="fixed inset-0 z-[160]" onClick={() => setMoreOpen(false)}>
+                    <div
+                        className={`absolute bottom-[72px] left-3 right-3 rounded-3xl border shadow-2xl p-3 space-y-1 ${
+                            isDark
+                                ? 'bg-[#111421] border-white/10'
+                                : 'bg-white border-gray-200'
+                        }`}
+                        onClick={e => e.stopPropagation()}
+                    >
+                        <p className={`text-[9px] font-black uppercase tracking-widest px-3 py-1 ${isDark ? 'text-gray-600' : 'text-slate-400'}`}>
+                            Plus d'options
+                        </p>
+
+                        {/* Items supplémentaires */}
+                        {extraItems.map(item => renderItem(item, true))}
+
+                        {/* Séparateur */}
+                        <div className={`my-2 border-t ${isDark ? 'border-white/5' : 'border-gray-100'}`} />
+
+                        {/* Retour boutique */}
+                        <Link to="/" onClick={() => setMoreOpen(false)}
+                            className={`flex items-center gap-3 px-4 py-3 rounded-2xl text-xs font-bold transition-all bg-indigo-600/15 text-indigo-400 hover:bg-indigo-600 hover:text-white border border-indigo-500/20`}>
+                            <Globe size={16} className="shrink-0" />
+                            <span>Retour à la boutique</span>
+                        </Link>
+
+                        {/* Déconnexion */}
+                        <button onClick={logout}
+                            className="flex items-center gap-3 px-4 py-3 rounded-2xl text-xs font-bold w-full text-red-400 hover:bg-red-500/10 transition-all">
+                            <LogOut size={16} className="shrink-0" />
+                            <span>Déconnexion</span>
+                        </button>
+                    </div>
+                </div>
+            )}
+
+            {/* Barre fixée en bas */}
+            <nav className={`fixed bottom-0 left-0 right-0 z-[150] border-t safe-area-bottom ${
+                isDark
+                    ? 'bg-[#0f121d]/95 border-white/5 backdrop-blur-xl'
+                    : 'bg-white/95 border-gray-200 backdrop-blur-xl'
+            }`} style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}>
+                <div className="flex items-stretch h-16 px-2 max-w-screen-sm mx-auto">
+                    {mainItems.map(item => renderItem(item, false))}
+
+                    {/* Bouton « Plus » */}
+                    <button
+                        onClick={(e) => { e.stopPropagation(); setMoreOpen(p => !p); }}
+                        className={`flex flex-col items-center justify-center gap-1 py-1 px-2 rounded-2xl transition-all min-w-[56px] flex-1 ${
+                            moreOpen
+                                ? 'text-indigo-500'
+                                : isDark
+                                    ? 'text-gray-500 hover:text-gray-300'
+                                    : 'text-slate-400 hover:text-slate-700'
+                        }`}
+                    >
+                        <MoreHorizontal size={20} />
+                        <span className="text-[9px] font-bold leading-tight">Plus</span>
+                        {moreOpen && <span className="w-1 h-1 rounded-full bg-indigo-500 mt-0.5" />}
+                    </button>
+                </div>
+            </nav>
+        </>
+    );
+};
+
+// ─── SIDEBAR VERTICALE (MODE CLASSIQUE) ───────────────────────────
 const AdminSidebar = ({ width, setWidth, isMobileOpen, setIsMobileOpen }) => {
     const { theme, toggleTheme } = useTheme();
     const { logout, user } = useAuth();
@@ -244,7 +397,7 @@ const AdminSidebar = ({ width, setWidth, isMobileOpen, setIsMobileOpen }) => {
                         {(!isCollapsed || isMobileOpen) && <span>Retour à la boutique</span>}
                     </Link>
 
-                {/* Bascule Mode Sombre */}
+                    {/* Bascule Mode Sombre */}
                     <button
                         onClick={toggleTheme}
                         className={`w-full flex items-center gap-3 px-3 py-2 rounded-2xl text-xs font-bold transition-all ${
@@ -284,4 +437,6 @@ const AdminSidebar = ({ width, setWidth, isMobileOpen, setIsMobileOpen }) => {
     );
 };
 
+// ─── EXPORT : choisit automatiquement le bon mode ─────────────────
+export { AdminBottomBar };
 export default AdminSidebar;

@@ -11,8 +11,10 @@ import TopProgressBar from './components/common/TopProgressBar';
 import { ThemeProvider } from './context/ThemeContext';
 import { AppProvider } from './context/AppContext';
 import { StockConfigProvider } from './context/StockConfigContext';
+import { AdminLayoutProvider } from './context/AdminLayoutContext';
 import { useLocation } from 'react-router-dom';
 import useVisitorTracking from './hooks/useVisitorTracking';
+import WhatsAppButton from './components/common/WhatsAppButton';
 
 const AppContent = () => {
   const location = useLocation();
@@ -26,6 +28,8 @@ const AppContent = () => {
       <TopProgressBar />
       {!isAdminRoute && <Navbar />}
       {!isAdminRoute && <CartDrawer />} 
+      {/* Bouton WhatsApp flottant sur toutes les pages client */}
+      {!isAdminRoute && <WhatsAppButton />}
       <main className={`flex-grow ${isAdminRoute ? '' : 'pt-24 md:pt-32'}`}>
           <AppRouter />
       </main>
@@ -39,15 +43,17 @@ function App() {
     <ThemeProvider>
       <AppProvider>
         <StockConfigProvider>
-          <BrowserRouter>
-            <AuthProvider>
-              <CartProvider>
-                <ToastProvider>
-                  <AppContent />
-                </ToastProvider>
-              </CartProvider>
-            </AuthProvider>
-          </BrowserRouter>
+          <AdminLayoutProvider>
+            <BrowserRouter>
+              <AuthProvider>
+                <CartProvider>
+                  <ToastProvider>
+                    <AppContent />
+                  </ToastProvider>
+                </CartProvider>
+              </AuthProvider>
+            </BrowserRouter>
+          </AdminLayoutProvider>
         </StockConfigProvider>
       </AppProvider>
     </ThemeProvider>

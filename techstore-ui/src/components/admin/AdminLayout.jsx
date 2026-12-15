@@ -1,11 +1,12 @@
 import React, { useState, useCallback, useEffect } from 'react';
-import AdminSidebar, { UserAvatar } from './AdminSidebar';
+import AdminSidebar, { UserAvatar, AdminBottomBar } from './AdminSidebar';
 import NotificationBell from './NotificationBell';
 import OnlineUsersCounter from './OnlineUsersCounter';
 import AdminGlobalSearch from './AdminGlobalSearch';
 import { ListFilter, Menu, Sun, Moon, ChevronDown, LogOut, Settings, Search } from 'lucide-react';
 import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
+import { useAdminLayout } from '../../context/AdminLayoutContext';
 import { useNavigate } from 'react-router-dom';
 
 const AdminLayout = ({ children, filters }) => {
@@ -21,8 +22,11 @@ const AdminLayout = ({ children, filters }) => {
 
     const { theme, toggleTheme } = useTheme();
     const { user, logout } = useAuth();
+    const { sidebarPosition } = useAdminLayout();
     const navigate = useNavigate();
     const isDark = theme === 'dark';
+
+    const isHorizontal = sidebarPosition === 'horizontal';
 
     // Raccourci Ctrl+K / Cmd+K pour recherche globale admin
     useEffect(() => {
@@ -80,37 +84,42 @@ const AdminLayout = ({ children, filters }) => {
     return (
         <div className={`flex h-screen overflow-hidden transition-all duration-500 ${
             isDark ? 'bg-[#0b0e14] text-gray-300' : 'bg-[#f4f7fe] text-slate-700'
-        }`}>
-            
+        } ${isHorizontal ? 'flex-col' : ''}`}>
+
             {/* OVERLAY FLOU (Z-INDEX 140) */}
             {(isMobileNavOpen || (isFilterOpen && filters && window.innerWidth < 1024)) && (
-                <div 
-                    onClick={() => { setIsMobileNavOpen(false); setIsFilterOpen(false); }} 
-                    className="fixed inset-0 bg-black/60 backdrop-blur-md z-[140] lg:hidden animate-in fade-in duration-300" 
+                <div
+                    onClick={() => { setIsMobileNavOpen(false); setIsFilterOpen(false); }}
+                    className="fixed inset-0 bg-black/60 backdrop-blur-md z-[140] lg:hidden animate-in fade-in duration-300"
                 />
             )}
-            
-            {/* SEGMENT 1 : NAVIGATION GAUCHE */}
-            <AdminSidebar 
-                width={sideWidth} 
-                setWidth={setSideWidth}
-                onResize={startResizeLeft}
-                isMobileOpen={isMobileNavOpen}
-                setIsMobileOpen={setIsMobileNavOpen}
-            />
+
+            {/* SEGMENT 1 : NAVIGATION — verticale à gauche OU horizontale en bas */}
+            {!isHorizontal && (
+                <AdminSidebar
+                    width={sideWidth}
+                    setWidth={setSideWidth}
+                    onResize={startResizeLeft}
+                    isMobileOpen={isMobileNavOpen}
+                    setIsMobileOpen={setIsMobileNavOpen}
+                />
+            )}
 
             {/* SEGMENT 2 : ZONE CENTRALE (DASHBOARD) */}
-            <div className="flex-1 flex flex-col min-w-0 relative h-full">
-                
-                {/* HEADER SUPÉRIEUR (GÉRER TEMPS RÉEL) */}
+            <div className={`flex-1 flex flex-col min-w-0 relative ${isHorizontal ? 'h-screen' : 'h-full'}`}>
+
+                {/* HEADER SUPÉRIEUR */}
                 <header className={`flex justify-between items-center p-4 lg:px-8 border-b transition-all ${
                     isDark ? 'bg-[#0b0e14]/50 border-white/5' : 'bg-white/80 border-slate-200'
-                } backdrop-blur-md z-30`}>
-                    
+                } backdrop-blur-md z-30 shrink-0`}>
+
                     <div className="flex items-center space-x-4">
-                        <button onClick={() => setIsMobileNavOpen(true)} className="lg:hidden p-2.5 bg-indigo-600/10 text-indigo-500 rounded-xl">
-                            <Menu size={22}/>
-                        </button>
+                        {/* Bouton hamburger : visible sur mobile en mode vertical uniquement */}
+                        {!isHorizontal && (
+                            <button onClick={() => setIsMobileNavOpen(true)} className="lg:hidden p-2.5 bg-indigo-600/10 text-indigo-500 rounded-xl">
+                                <Menu size={22}/>
+                            </button>
+                        )}
                         <h1 className="font-black italic tracking-tighter text-indigo-500 text-xl sm:text-2xl select-none uppercase">AdminHub</h1>
                     </div>
 
@@ -169,11 +178,11 @@ const AdminLayout = ({ children, filters }) => {
 
                         {/* TOGGLE FILTRES */}
                         {filters && (
-                            <button 
+                            <button
                                 onClick={() => setIsFilterOpen(!isFilterOpen)}
                                 className={`flex items-center space-x-2 px-5 py-2.5 rounded-2xl font-black text-[10px] uppercase tracking-widest transition-all active:scale-95 ${
-                                    isFilterOpen 
-                                    ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-500/30' 
+                                    isFilterOpen
+                                    ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-500/30'
                                     : 'bg-indigo-600/10 text-indigo-500 hover:bg-indigo-600/20'
                                 }`}
                             >
@@ -190,13 +199,11 @@ const AdminLayout = ({ children, filters }) => {
                                     isDark ? 'bg-white/5 border-white/10 hover:bg-white/10' : 'bg-slate-50 border-slate-200 hover:bg-slate-100'
                                 }`}
                             >
-                                {/* Avatar avec cerceau */}
                                 <UserAvatar
                                     user={user}
                                     isAdmin={user?.role === 'ADMIN' || user?.role === 'ROLE_ADMIN'}
                                     size={30}
                                 />
-                                {/* Nom + rôle (masqué mobile) */}
                                 <div className="hidden md:flex flex-col text-left min-w-0">
                                     <span className={`text-xs font-black truncate max-w-[100px] ${isDark ? 'text-white' : 'text-slate-800'}`}>
                                         {user?.username || user?.name || 'Administrateur'}
@@ -208,7 +215,6 @@ const AdminLayout = ({ children, filters }) => {
                                 <ChevronDown size={14} className={`text-gray-400 transition-transform ${userMenuOpen ? 'rotate-180' : ''}`} />
                             </button>
 
-                            {/* Menu déroulant profil */}
                             {userMenuOpen && (
                                 <div className={`absolute right-0 top-full mt-2 w-52 rounded-2xl border shadow-2xl z-50 overflow-hidden ${
                                     isDark ? 'bg-[#161926] border-white/10' : 'bg-white border-gray-200'
@@ -224,7 +230,7 @@ const AdminLayout = ({ children, filters }) => {
                                                 {user?.username || user?.name || 'Administrateur'}
                                             </p>
                                             <p className="text-[10px] text-indigo-500 font-bold">
-                                                {user?.email || 'admin@peoc.cm'}
+                                                {user?.email || 'admin@dakora.cm'}
                                             </p>
                                         </div>
                                     </div>
@@ -251,33 +257,37 @@ const AdminLayout = ({ children, filters }) => {
                 </header>
 
                 {/* CONTENU DE LA PAGE (MAIN) */}
-                <main className="flex-1 overflow-y-auto p-4 md:p-8 lg:p-10 custom-scrollbar scroll-smooth">
+                {/* En mode horizontal, on ajoute un padding-bottom pour ne pas être masqué par la barre */}
+                <main className={`flex-1 overflow-y-auto p-4 md:p-8 lg:p-10 custom-scrollbar scroll-smooth ${
+                    isHorizontal ? 'pb-24' : ''
+                }`}>
                     {children}
                 </main>
             </div>
 
             {/* SEGMENT 3 : PANNEAU DES FILTRES (DROIT) */}
             {filters && isFilterOpen && (
-                <aside 
+                <aside
                     style={{ width: `${filterWidth}px` }}
                     className={`fixed lg:relative top-0 right-0 z-[150] h-full flex flex-col transition-all duration-300 border-l animate-in slide-in-from-right-full ${
                         isDark ? 'bg-[#111421] border-white/5 shadow-2xl' : 'bg-white border-gray-200 shadow-xl'
                     }`}
                 >
-                    {/* Poignée de redimensionnement Desktop */}
-                    <div 
-                        onMouseDown={startResizeRight} 
-                        className="absolute left-0 top-0 w-1.5 h-full cursor-col-resize hover:bg-indigo-500 transition-colors hidden lg:block z-50" 
+                    <div
+                        onMouseDown={startResizeRight}
+                        className="absolute left-0 top-0 w-1.5 h-full cursor-col-resize hover:bg-indigo-500 transition-colors hidden lg:block z-50"
                     />
-                    
                     <div className="p-8 flex flex-col h-full overflow-hidden">
-                        {/* Injection dynamique de la logique de filtrage par page */}
-                        {React.cloneElement(filters, { 
+                        {React.cloneElement(filters, {
                             onClose: () => setIsFilterOpen(false)
                         })}
                     </div>
                 </aside>
             )}
+
+            {/* BARRE DE NAVIGATION BAS (mode horizontal uniquement) */}
+            {isHorizontal && <AdminBottomBar />}
+
             <AdminGlobalSearch isOpen={isAdminSearchOpen} onClose={() => setIsAdminSearchOpen(false)} />
         </div>
     );

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { MapContainer, TileLayer, Marker, useMapEvents, useMap } from 'react-leaflet';
 import { Link, useNavigate } from 'react-router-dom';
 import 'leaflet/dist/leaflet.css';
@@ -9,7 +9,8 @@ import api from '../../api/axiosConfig';
 import { 
     MapPin, Plus, Trash2, Home, Navigation, Loader2, CheckCircle, 
     X, ShoppingBag, ChevronRight, Star, FileText, Package, Clock, 
-    Printer, ExternalLink, Sparkles
+    Printer, ExternalLink, Sparkles, Settings, Eye, EyeOff,
+    Camera, AlertCircle, CheckCircle2, User, Lock, Bell
 } from 'lucide-react';
 import Button from '../../components/common/Button';
 
@@ -32,7 +33,7 @@ const Profile = () => {
     const navigate = useNavigate();
 
     // Onglets du compte client
-    const [activeTab, setActiveTab] = useState('orders'); // 'orders' | 'reviews' | 'addresses'
+    const [activeTab, setActiveTab] = useState('orders'); // 'orders' | 'reviews' | 'addresses' | 'settings'
 
     // ── Commandes ──
     const [orders, setOrders] = useState([]);
@@ -46,6 +47,65 @@ const Profile = () => {
     const [reviewComment, setReviewComment] = useState('');
     const [submittingReview, setSubmittingReview] = useState(false);
     const [reviewError, setReviewError] = useState('');
+
+    // ── Paramètres du profil (onglet settings) ──
+    const fileInputRef = useRef(null);
+    const [profileForm, setProfileForm] = useState({ firstName: '', lastName: '', phone: '' });
+    const [savingProfile, setSavingProfile] = useState(false);
+    const [profileMsg, setProfileMsg] = useState(null);
+    const [uploadingPhoto, setUploadingPhoto] = useState(false);
+    const [pwdForm, setPwdForm] = useState({ currentPassword: '', newPassword: '', confirmNew: '' });
+    const [showPwd, setShowPwd] = useState({ current: false, new: false, confirm: false });
+    const [savingPwd, setSavingPwd] = useState(false);
+    const [pwdMsg, setPwdMsg] = useState(null);
+    const [confirmDelete, setConfirmDelete] = useState('');
+
+    useEffect(() => {
+        if (user) setProfileForm({ firstName: user.firstName || '', lastName: user.lastName || '', phone: user.phone || '' });
+    }, [user]);
+
+    const handleSaveProfile = async (e) => {
+        e.preventDefault();
+        setSavingProfile(true);
+        setProfileMsg(null);
+        try {
+            const res = await api.put('/users/me', { firstName: profileForm.firstName, lastName: profileForm.lastName, phone: profileForm.phone });
+            const updated = { ...user, ...res.data?.data };
+            sessionStorage.setItem('techstore_user', JSON.stringify(updated));
+            setProfileMsg({ type: 'success', text: 'Profil mis à jour !' });
+        } catch {
+            setProfileMsg({ type: 'error', text: 'Erreur lors de la mise à jour.' });
+        } finally { setSavingProfile(false); }
+    };
+
+    const handlePhotoUpload = async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        setUploadingPhoto(true);
+        try {
+            const fd = new FormData(); fd.append('file', file);
+            const res = await api.post('/users/profile-picture', fd, { headers: { 'Content-Type': 'multipart/form-data' } });
+            const updated = { ...user, profilePictureUrl: res.data?.data?.profilePictureUrl };
+            sessionStorage.setItem('techstore_user', JSON.stringify(updated));
+            setProfileMsg({ type: 'success', text: 'Photo mise à jour ! Rechargez pour voir.' });
+        } catch {
+            setProfileMsg({ type: 'error', text: 'Erreur upload photo.' });
+        } finally { setUploadingPhoto(false); if (e.target) e.target.value = null; }
+    };
+
+    const handleChangePassword = async (e) => {
+        e.preventDefault();
+        if (pwdForm.newPassword !== pwdForm.confirmNew) return setPwdMsg({ type: 'error', text: 'Les mots de passe ne correspondent pas.' });
+        if (pwdForm.newPassword.length < 6) return setPwdMsg({ type: 'error', text: 'Minimum 6 caractères.' });
+        setSavingPwd(true); setPwdMsg(null);
+        try {
+            await api.post('/users/me/change-password', { currentPassword: pwdForm.currentPassword, newPassword: pwdForm.newPassword });
+            setPwdForm({ currentPassword: '', newPassword: '', confirmNew: '' });
+            setPwdMsg({ type: 'success', text: 'Mot de passe modifié avec succès !' });
+        } catch (err) {
+            setPwdMsg({ type: 'error', text: err.response?.data?.message || 'Mot de passe actuel incorrect.' });
+        } finally { setSavingPwd(false); }
+    };
 
     // ── Adresses ──
     const [addresses, setAddresses] = useState([]);
@@ -260,7 +320,8 @@ const Profile = () => {
                         {[
                             { id: 'orders', label: 'Commandes & Factures', icon: ShoppingBag, count: orders.length },
                             { id: 'reviews', label: 'Mes Notes & Avis', icon: Star, count: reviews.length },
-                            { id: 'addresses', label: 'Adresses de livraison', icon: MapPin, count: addresses.length }
+                            { id: 'addresses', label: 'Adresses de livraison', icon: MapPin, count: addresses.length },
+                            { id: 'settings', label: 'Paramètres', icon: Settings, count: null },
                         ].map(t => {
                             const Icon = t.icon;
                             const isCurrent = activeTab === t.id;
@@ -601,6 +662,162 @@ const Profile = () => {
                                     <p className="text-xs text-gray-400 mt-1">Ajoutez un lieu de livraison pour vos futures commandes.</p>
                                 </div>
                             )}
+                        </div>
+                    )}
+
+                    {/* ── ONGLET PARAMÈTRES DU PROFIL ── */}
+                    {activeTab === 'settings' && (
+                        <div className="space-y-6">
+                            {/* Message feedback global */}
+                            {profileMsg && (
+                                <div className={`flex items-center gap-3 p-4 rounded-2xl text-sm font-medium ${
+                                    profileMsg.type === 'success'
+                                        ? 'bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 text-emerald-600 dark:text-emerald-400'
+                                        : 'bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 text-red-600 dark:text-red-400'
+                                }`}>
+                                    {profileMsg.type === 'success' ? <CheckCircle2 size={16} className="shrink-0" /> : <AlertCircle size={16} className="shrink-0" />}
+                                    {profileMsg.text}
+                                </div>
+                            )}
+
+                            {/* ── A. Informations personnelles ── */}
+                            <div className="bg-white dark:bg-[#161926] border border-gray-100 dark:border-white/5 rounded-3xl p-6 space-y-5">
+                                <div className="flex items-center gap-3 pb-4 border-b border-gray-100 dark:border-white/5">
+                                    <div className="p-2.5 rounded-xl bg-indigo-500/10">
+                                        <User size={16} className="text-indigo-500" />
+                                    </div>
+                                    <div>
+                                        <h3 className="text-sm font-black text-slate-900 dark:text-white">Informations personnelles</h3>
+                                        <p className="text-xs text-gray-500 dark:text-gray-400">Modifiez votre nom et vos coordonnées.</p>
+                                    </div>
+                                </div>
+
+                                {/* Photo de profil */}
+                                <div className="flex items-center gap-5">
+                                    <div className="relative shrink-0">
+                                        <div className="w-16 h-16 rounded-2xl bg-indigo-600 flex items-center justify-center text-white text-2xl font-black overflow-hidden">
+                                            {user?.profilePictureUrl
+                                                ? <img src={user.profilePictureUrl} alt="avatar" className="w-full h-full object-cover" />
+                                                : (user?.firstName?.[0] || 'A')}
+                                        </div>
+                                        <button type="button"
+                                            onClick={() => fileInputRef.current?.click()}
+                                            disabled={uploadingPhoto}
+                                            className="absolute -bottom-1.5 -right-1.5 w-7 h-7 rounded-full bg-indigo-600 text-white flex items-center justify-center shadow-lg hover:bg-indigo-700 transition-colors">
+                                            {uploadingPhoto ? <Loader2 size={12} className="animate-spin" /> : <Camera size={12} />}
+                                        </button>
+                                        <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={handlePhotoUpload} />
+                                    </div>
+                                    <div>
+                                        <p className="text-sm font-black text-slate-800 dark:text-white">{user?.firstName} {user?.lastName}</p>
+                                        <p className="text-xs text-gray-500 dark:text-gray-400">{user?.email}</p>
+                                        <button type="button" onClick={() => fileInputRef.current?.click()}
+                                            className="text-xs font-bold text-indigo-500 hover:underline mt-1">
+                                            Changer la photo
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <form onSubmit={handleSaveProfile} className="space-y-4">
+                                    <div className="grid grid-cols-2 gap-3">
+                                        {[
+                                            { label: 'Prénom', key: 'firstName', placeholder: 'Jean' },
+                                            { label: 'Nom', key: 'lastName', placeholder: 'Dupont' },
+                                        ].map(f => (
+                                            <div key={f.key}>
+                                                <label className="block text-[10px] font-black uppercase tracking-widest mb-1.5 text-gray-500 dark:text-gray-400">{f.label}</label>
+                                                <input
+                                                    value={profileForm[f.key]}
+                                                    onChange={e => setProfileForm(p => ({ ...p, [f.key]: e.target.value }))}
+                                                    placeholder={f.placeholder}
+                                                    className="w-full px-4 py-3 rounded-xl border text-sm bg-gray-50 dark:bg-white/5 border-gray-200 dark:border-white/10 text-slate-900 dark:text-white focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500/20 outline-none transition-all"
+                                                />
+                                            </div>
+                                        ))}
+                                    </div>
+                                    <div>
+                                        <label className="block text-[10px] font-black uppercase tracking-widest mb-1.5 text-gray-500 dark:text-gray-400">Email</label>
+                                        <input value={user?.email || ''} readOnly
+                                            className="w-full px-4 py-3 rounded-xl border text-sm bg-gray-100 dark:bg-white/3 border-gray-200 dark:border-white/10 text-gray-400 cursor-not-allowed" />
+                                    </div>
+                                    <div>
+                                        <label className="block text-[10px] font-black uppercase tracking-widest mb-1.5 text-gray-500 dark:text-gray-400">Téléphone</label>
+                                        <input
+                                            value={profileForm.phone}
+                                            onChange={e => setProfileForm(p => ({ ...p, phone: e.target.value }))}
+                                            placeholder="+237 6xx xxx xxx"
+                                            className="w-full px-4 py-3 rounded-xl border text-sm bg-gray-50 dark:bg-white/5 border-gray-200 dark:border-white/10 text-slate-900 dark:text-white focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500/20 outline-none transition-all"
+                                        />
+                                    </div>
+                                    <button type="submit" disabled={savingProfile}
+                                        className="flex items-center gap-2 px-5 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black uppercase tracking-wider transition-all shadow-lg shadow-indigo-500/20 disabled:opacity-60">
+                                        {savingProfile ? <><Loader2 size={13} className="animate-spin" /> Enregistrement...</> : <><CheckCircle2 size={13} /> Enregistrer</>}
+                                    </button>
+                                </form>
+                            </div>
+
+                            {/* ── B. Sécurité ── */}
+                            <div className="bg-white dark:bg-[#161926] border border-gray-100 dark:border-white/5 rounded-3xl p-6 space-y-5">
+                                <div className="flex items-center gap-3 pb-4 border-b border-gray-100 dark:border-white/5">
+                                    <div className="p-2.5 rounded-xl bg-purple-500/10">
+                                        <Lock size={16} className="text-purple-500" />
+                                    </div>
+                                    <div>
+                                        <h3 className="text-sm font-black text-slate-900 dark:text-white">Sécurité du compte</h3>
+                                        <p className="text-xs text-gray-500 dark:text-gray-400">Modifiez votre mot de passe.</p>
+                                    </div>
+                                </div>
+
+                                {pwdMsg && (
+                                    <div className={`flex items-center gap-3 p-3 rounded-xl text-xs font-medium ${
+                                        pwdMsg.type === 'success'
+                                            ? 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                                            : 'bg-red-50 dark:bg-red-500/10 text-red-600 dark:text-red-400'
+                                    }`}>
+                                        {pwdMsg.type === 'success' ? <CheckCircle2 size={13} /> : <AlertCircle size={13} />}
+                                        {pwdMsg.text}
+                                    </div>
+                                )}
+
+                                <form onSubmit={handleChangePassword} className="space-y-4">
+                                    {[
+                                        { label: 'Mot de passe actuel', key: 'currentPassword', showKey: 'current' },
+                                        { label: 'Nouveau mot de passe', key: 'newPassword', showKey: 'new' },
+                                        { label: 'Confirmer le nouveau', key: 'confirmNew', showKey: 'confirm' },
+                                    ].map(f => (
+                                        <div key={f.key}>
+                                            <label className="block text-[10px] font-black uppercase tracking-widest mb-1.5 text-gray-500 dark:text-gray-400">{f.label}</label>
+                                            <div className="relative">
+                                                <input
+                                                    type={showPwd[f.showKey] ? 'text' : 'password'}
+                                                    value={pwdForm[f.key]}
+                                                    onChange={e => setPwdForm(p => ({ ...p, [f.key]: e.target.value }))}
+                                                    placeholder="••••••••"
+                                                    required
+                                                    className="w-full px-4 py-3 pr-11 rounded-xl border text-sm bg-gray-50 dark:bg-white/5 border-gray-200 dark:border-white/10 text-slate-900 dark:text-white focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500/20 outline-none transition-all"
+                                                />
+                                                <button type="button" tabIndex={-1}
+                                                    onClick={() => setShowPwd(p => ({ ...p, [f.showKey]: !p[f.showKey] }))}
+                                                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-indigo-500 transition-colors">
+                                                    {showPwd[f.showKey] ? <EyeOff size={16} /> : <Eye size={16} />}
+                                                </button>
+                                            </div>
+                                        </div>
+                                    ))}
+                                    <button type="submit" disabled={savingPwd}
+                                        className="flex items-center gap-2 px-5 py-3 rounded-2xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-black uppercase tracking-wider transition-all shadow-lg shadow-purple-500/20 disabled:opacity-60">
+                                        {savingPwd ? <><Loader2 size={13} className="animate-spin" /> Modification...</> : <><Lock size={13} /> Modifier le mot de passe</>}
+                                    </button>
+                                </form>
+
+                                {/* Déconnexion */}
+                                <div className="pt-4 border-t border-gray-100 dark:border-white/5 flex gap-3 flex-wrap">
+                                    <button onClick={() => { logout(); navigate('/login'); }}
+                                        className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-red-500/10 text-red-500 hover:bg-red-500 hover:text-white text-xs font-black uppercase tracking-wider transition-all">
+                                        Se déconnecter
+                                    </button>
+                                </div>
+                            </div>
                         </div>
                     )}
                 </div>
