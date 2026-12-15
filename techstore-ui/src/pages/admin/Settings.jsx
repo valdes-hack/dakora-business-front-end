@@ -7,7 +7,7 @@ import {
     LayoutGrid, PackagePlus, Lock, ChevronDown, Layers,
     ChevronRight, Store, Hash, FileText, Share2, Search, Sliders, Shield,
     AlertTriangle, ExternalLink, Server, Clock, BarChart3,
-    Video, Users, ShoppingCart, Sparkles
+    Video, Users, ShoppingCart, Sparkles, Truck
 } from 'lucide-react';
 
 // Icône "en attente/chargement" inline pour la stat pending
