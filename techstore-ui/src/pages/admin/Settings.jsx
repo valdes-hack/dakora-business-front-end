@@ -1383,6 +1383,12 @@ const Settings = () => {
 
     const toggleCategory = (id) => setOpenCategories(p => ({ ...p, [id]: !p[id] }));
 
+    // Ouvrir automatiquement la catégorie parente quand on change de section
+    useEffect(() => {
+        const parentCat = CATEGORIES.find(c => c.subsections.some(s => s.id === activeSection));
+        if (parentCat) setOpenCategories(p => ({ ...p, [parentCat.id]: true }));
+    }, [activeSection]);
+
     const activeCat = CATEGORIES.find(c => c.subsections.some(s => s.id === activeSection));
 
     // Formulaire actif : props communs
@@ -1414,7 +1420,7 @@ const Settings = () => {
                 )}
             </AnimatePresence>
 
-            <div className="flex flex-col h-full min-h-0">
+            <div className="flex flex-col min-h-0">
 
                 {/* ── BANNIÈRE ── */}
                 <div className={`relative overflow-hidden rounded-2xl mx-0 mb-5 ${isDark ? 'bg-[#111421]' : 'bg-gradient-to-r from-indigo-50 to-indigo-100'} border ${isDark ? 'border-white/5' : 'border-indigo-200'}`} style={{ minHeight: 100 }}>
@@ -1515,7 +1521,7 @@ const Settings = () => {
                 <div className="flex gap-4" style={{ minHeight: 500 }}>
 
                     {/* FORMULAIRE CENTRAL */}
-                    <div className="flex-1 min-w-0 overflow-y-auto custom-scrollbar" style={{ maxHeight: 600 }}>
+                    <div className="flex-1 min-w-0">
                         <div className={`rounded-2xl p-6 border min-h-full ${isDark ? 'bg-[#161926] border-white/5' : 'bg-white border-gray-100 shadow-sm'}`}>
                             {/* Breadcrumb */}
                             {activeCat && (
@@ -1540,8 +1546,9 @@ const Settings = () => {
                     </div>
 
                     {/* ── PANNEAU ACCORDÉON DROIT ── */}
-                    <div className="hidden lg:flex flex-col w-72 shrink-0" style={{ maxHeight: 600 }}>
-                        <div className={`rounded-2xl border flex flex-col overflow-hidden ${isDark ? 'bg-[#111421] border-white/5' : 'bg-white border-gray-200 shadow-sm'}`} style={{ height: '100%' }}>
+                    <div className="hidden lg:block w-72 shrink-0">
+                        <div className="sticky top-0">
+                        <div className={`rounded-2xl border flex flex-col overflow-hidden ${isDark ? 'bg-[#111421] border-white/5' : 'bg-white border-gray-200 shadow-sm'}`} style={{ maxHeight: 'calc(100vh - 200px)' }}>
                             {/* En-tête */}
                             <div className={`p-4 border-b ${isDark ? 'border-white/5' : 'border-gray-100'} shrink-0`}>
                                 <div className="flex items-center gap-2">
@@ -1607,6 +1614,7 @@ const Settings = () => {
                                 })}
                             </div>
                         </div>
+                        </div>{/* /sticky */}
                     </div>
                 </div>
 
