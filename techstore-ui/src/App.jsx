@@ -15,6 +15,7 @@ import { AdminLayoutProvider } from './context/AdminLayoutContext';
 import { useLocation } from 'react-router-dom';
 import useVisitorTracking from './hooks/useVisitorTracking';
 import WhatsAppButton from './components/common/WhatsAppButton';
+import ServerWakeUp from './components/common/ServerWakeUp';
 
 const AppContent = () => {
   const location = useLocation();
@@ -25,6 +26,7 @@ const AppContent = () => {
 
   return (
     <div className="min-h-screen bg-apple-white dark:bg-[#0b0e14] text-apple-dark dark:text-white flex flex-col transition-colors duration-500">
+      <ServerWakeUp />
       <TopProgressBar />
       {!isAdminRoute && <Navbar />}
       {!isAdminRoute && <CartDrawer />} 
