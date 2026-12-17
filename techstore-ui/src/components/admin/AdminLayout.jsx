@@ -209,7 +209,11 @@ const AdminLayout = ({ children, filters }) => {
                                         {user?.username || user?.name || 'Administrateur'}
                                     </span>
                                     <span className="text-[10px] text-indigo-500 font-bold uppercase tracking-wider truncate">
-                                        {user?.role === 'ROLE_ADMIN' || user?.role === 'ADMIN' ? 'Administrateur' : user?.role || 'Administrateur'}
+                                        {user?.role === 'ROLE_ADMIN' || user?.role === 'ADMIN'
+                                            ? 'Administrateur'
+                                            : user?.role === 'SAV_AGENT' || user?.role === 'ROLE_SAV_AGENT'
+                                                ? 'Agent SAV'
+                                                : user?.role || 'Administrateur'}
                                     </span>
                                 </div>
                                 <ChevronDown size={14} className={`text-gray-400 transition-transform ${userMenuOpen ? 'rotate-180' : ''}`} />

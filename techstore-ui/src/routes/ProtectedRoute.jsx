@@ -8,11 +8,11 @@ export const PrivateRoute = ({ children }) => {
     return isAuthenticated ? children : <Navigate to="/login" />;
 };
 
-// Gardien pour les pages Admin (Gestion stock, Utilisateurs...)
+// Gardien pour les pages Admin : ADMIN (accès complet) et SAV_AGENT (menu restreint)
 export const AdminRoute = ({ children }) => {
-    const { isAdmin, loading } = useAuth();
+    const { isStaff, loading } = useAuth();
     if (loading) return null;
-    return isAdmin() ? children : <Navigate to="/" />;
+    return isStaff() ? children : <Navigate to="/" />;
 };
 export const PermissionRoute = ({ children, requiredPermission }) => {
     const { user, isAuthenticated, hasPermission, loading } = useAuth();

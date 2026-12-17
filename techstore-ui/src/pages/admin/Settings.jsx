@@ -1674,7 +1674,7 @@ const MobileSettingsPanel = ({ categories, openCategories, toggleCategory, activ
     return (
         <>
             <button type="button" onClick={() => setOpen(true)}
-                className="fixed bottom-6 right-6 z-50 p-4 rounded-full bg-indigo-600 text-white shadow-2xl shadow-indigo-500/30">
+                className="fixed top-24 right-4 z-50 p-4 rounded-full bg-indigo-600 text-white shadow-2xl shadow-indigo-500/30">
                 <SettingsIcon size={20} />
             </button>
             <AnimatePresence>

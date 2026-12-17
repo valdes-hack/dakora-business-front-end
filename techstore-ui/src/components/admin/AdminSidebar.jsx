@@ -59,20 +59,22 @@ export const UserAvatar = ({ user, isAdmin, size = 36 }) => {
 };
 
 // ─── GROUPES DE LA SIDEBAR ────────────────────────────────────────
+// roles : ['ADMIN'] = réservé aux administrateurs ; les agents SAV ne voient
+// que les rubriques dont le rôle figure dans leur liste.
 export const MENU_GROUPS = [
     {
         label: 'Principal',
         items: [
-            { icon: <LayoutDashboard size={20} />, label: 'Dashboard',    path: '/admin' },
+            { icon: <LayoutDashboard size={20} />, label: 'Dashboard',    path: '/admin', roles: ['ADMIN', 'SAV_AGENT'] },
         ]
     },
     {
         label: 'Catalogue',
         items: [
-            { icon: <Box size={20} />,        label: 'Produits',      path: '/admin/products' },
-            { icon: <LayoutGrid size={20} />, label: 'Collections',   path: '/admin/collections' },
-            { icon: <Layers size={20} />,     label: 'Catégories',    path: '/admin/categories' },
-            { icon: <Flame size={20} />,       label: 'Promotions',    path: '/admin/promotions', iconClass: 'text-red-500' },
+            { icon: <Box size={20} />,        label: 'Produits',      path: '/admin/products', roles: ['ADMIN'] },
+            { icon: <LayoutGrid size={20} />, label: 'Collections',   path: '/admin/collections', roles: ['ADMIN'] },
+            { icon: <Layers size={20} />,     label: 'Catégories',    path: '/admin/categories', roles: ['ADMIN'] },
+            { icon: <Flame size={20} />,      label: 'Promotions',    path: '/admin/promotions', roles: ['ADMIN'], iconClass: 'text-red-500' },
         ]
     },
     {
@@ -82,33 +84,42 @@ export const MENU_GROUPS = [
                 icon: <PackagePlus size={20} />,
                 label: 'Ravitaillement',
                 path: '/admin/stock',
-                isBlockedKey: true
+                isBlockedKey: true,
+                roles: ['ADMIN']
             },
-            { icon: <Truck size={20} />,      label: 'Fournisseurs',  path: '/admin/suppliers' },
+            { icon: <Truck size={20} />,      label: 'Fournisseurs',  path: '/admin/suppliers', roles: ['ADMIN'] },
         ]
     },
     {
-        label: 'Clients & Ventes',
+        label: 'Utilisateurs & Ventes',
         items: [
-            { icon: <ShoppingCart size={20} />, label: 'Commandes',   path: '/admin/orders' },
-            { icon: <Users size={20} />,        label: 'Clients',     path: '/admin/users' },
-            { icon: <Star size={20} />,         label: 'Avis & Commentaires', path: '/admin/reviews', iconClass: 'text-yellow-500' },
-            { icon: <BarChart3 size={20} />,    label: 'Rapports & Analyses', path: '/admin/stats' },
-            { icon: <Activity size={20} />,     label: 'Analytics Visiteurs', path: '/admin/visitors', iconClass: 'text-emerald-500' },
+            { icon: <ShoppingCart size={20} />, label: 'Commandes',   path: '/admin/orders', roles: ['ADMIN', 'SAV_AGENT'] },
+            { icon: <Users size={20} />,        label: 'Utilisateurs', path: '/admin/users', roles: ['ADMIN', 'SAV_AGENT'] },
+            { icon: <Star size={20} />,         label: 'Avis & Commentaires', path: '/admin/reviews', roles: ['ADMIN'] },
+            { icon: <BarChart3 size={20} />,    label: 'Rapports & Analyses', path: '/admin/stats', roles: ['ADMIN'] },
+            { icon: <Activity size={20} />,     label: 'Analytics Visiteurs', path: '/admin/visitors', roles: ['ADMIN', 'SAV_AGENT'] },
         ]
     },
     {
         label: 'Paramètres & Contenu',
         items: [
-            { icon: <Settings size={20} />,   label: 'Paramètres',    path: '/admin/settings' },
-            { icon: <FileText size={20} />,   label: 'À propos (CMS)', path: '/admin/about' },
-            { icon: <Truck size={20} />,      label: 'Zones livraison', path: '/admin/shipping-zones' },
+            { icon: <Settings size={20} />,   label: 'Paramètres',    path: '/admin/settings', roles: ['ADMIN'] },
+            { icon: <FileText size={20} />,   label: 'À propos (CMS)', path: '/admin/about', roles: ['ADMIN'] },
+            { icon: <Truck size={20} />,      label: 'Zones livraison', path: '/admin/shipping-zones', roles: ['ADMIN'] },
         ]
     },
 ];
 
-// Aplatir tous les items dans une liste ordonnée pour la barre horizontale
-const ALL_ITEMS = MENU_GROUPS.flatMap(g => g.items);
+// Ne garder que les rubriques autorisées pour le rôle connecté
+export const filterGroupsByRole = (role) => {
+    const r = (role || '').replace('ROLE_', '') || 'ADMIN';
+    return MENU_GROUPS
+        .map(g => ({ ...g, items: g.items.filter(i => !i.roles || i.roles.includes(r)) }))
+        .filter(g => g.items.length > 0);
+};
+
+// Aplatir tous les items autorisés dans une liste ordonnée pour la barre horizontale
+const ALL_ITEMS = (role) => filterGroupsByRole(role).flatMap(g => g.items);
 
 // Les 4 premiers items apparaissent directement, le reste va dans « Plus »
 const HORIZONTAL_MAIN_COUNT = 4;
@@ -124,8 +135,9 @@ const AdminBottomBar = () => {
 
     const [moreOpen, setMoreOpen] = useState(false);
 
-    const mainItems = ALL_ITEMS.slice(0, HORIZONTAL_MAIN_COUNT);
-    const extraItems = ALL_ITEMS.slice(HORIZONTAL_MAIN_COUNT);
+    const roleItems = ALL_ITEMS(user?.role);
+    const mainItems = roleItems.slice(0, HORIZONTAL_MAIN_COUNT);
+    const extraItems = roleItems.slice(HORIZONTAL_MAIN_COUNT);
 
     const isActive = (path) =>
         location.pathname === path ||
@@ -268,6 +280,7 @@ const AdminSidebar = ({ width, setWidth, isMobileOpen, setIsMobileOpen }) => {
     const isDark = theme === 'dark';
 
     const isAdmin = user?.role === 'ADMIN' || user?.role === 'ROLE_ADMIN';
+    const isSavAgent = user?.role === 'SAV_AGENT' || user?.role === 'ROLE_SAV_AGENT';
 
     const toggleCollapse = () => setWidth(isCollapsed ? 260 : 80);
 
@@ -316,7 +329,7 @@ const AdminSidebar = ({ width, setWidth, isMobileOpen, setIsMobileOpen }) => {
 
                 {/* ── NAVIGATION ── */}
                 <div className="flex-1 overflow-y-auto py-4 px-3 space-y-6 custom-scrollbar">
-                    {MENU_GROUPS.map((group, groupIdx) => (
+                    {filterGroupsByRole(user?.role).map((group, groupIdx) => (
                         <div key={groupIdx} className="space-y-1">
                             {(!isCollapsed || isMobileOpen) && (
                                 <p className={`px-3 text-[10px] font-black uppercase tracking-wider mb-2 ${isDark ? 'text-gray-500' : 'text-slate-400'}`}>
@@ -417,7 +430,7 @@ const AdminSidebar = ({ width, setWidth, isMobileOpen, setIsMobileOpen }) => {
                                     {user?.username || user?.name || 'Admin'}
                                 </p>
                                 <p className="text-[10px] text-gray-500 truncate leading-tight mt-0.5">
-                                    {isAdmin ? 'Administrateur' : 'Gestionnaire'}
+                                    {isAdmin ? 'Administrateur' : isSavAgent ? 'Agent SAV' : 'Gestionnaire'}
                                 </p>
                             </div>
                         )}
