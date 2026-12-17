@@ -38,11 +38,17 @@ export const AuthProvider = ({ children }) => {
         setToken(null);
     };
 
+    const updateUser = (patch) => {
+        const updated = { ...user, ...patch };
+        sessionStorage.setItem('techstore_user', JSON.stringify(updated));
+        setUser(updated);
+    };
+
     const hasPermission = (p) => user?.permissions?.includes(p);
     const isAdmin = () => user?.role === 'ADMIN' || user?.role === 'ROLE_ADMIN';
 
     return (
-        <AuthContext.Provider value={{ user, token, loading, isAuthenticated: !!user, login, logout, hasPermission, isAdmin }}>
+        <AuthContext.Provider value={{ user, token, loading, isAuthenticated: !!user, login, logout, updateUser, hasPermission, isAdmin }}>
             {children}
         </AuthContext.Provider>
     );

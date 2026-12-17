@@ -32,8 +32,8 @@ export const UserAvatar = ({ user, isAdmin, size = 36 }) => {
                     className="absolute bg-indigo-600 flex items-center justify-center text-white font-black rounded-full overflow-hidden shadow-md ring-2 ring-[#0f121d] dark:ring-[#0f121d]"
                     style={{ inset: 3, fontSize: size * 0.38 }}
                 >
-                    {user?.avatarUrl
-                        ? <img src={user.avatarUrl} alt="avatar" className="w-full h-full object-cover" />
+                    {user?.avatarUrl || user?.profilePictureUrl
+                        ? <img src={user.profilePictureUrl || user.avatarUrl} alt="avatar" className="w-full h-full object-cover" />
                         : initiale}
                 </div>
             </div>

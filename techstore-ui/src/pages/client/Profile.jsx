@@ -29,7 +29,7 @@ const ChangeView = ({ center }) => {
 };
 
 const Profile = () => {
-    const { user, logout } = useAuth();
+    const { user, logout, updateUser } = useAuth();
     const navigate = useNavigate();
 
     // Onglets du compte client
@@ -72,6 +72,7 @@ const Profile = () => {
             const res = await api.put('/users/me', { firstName: profileForm.firstName, lastName: profileForm.lastName, phone: profileForm.phone });
             const updated = { ...user, ...res.data?.data };
             sessionStorage.setItem('techstore_user', JSON.stringify(updated));
+            updateUser(res.data?.data || {});
             setProfileMsg({ type: 'success', text: 'Profil mis à jour !' });
         } catch {
             setProfileMsg({ type: 'error', text: 'Erreur lors de la mise à jour.' });
@@ -87,7 +88,8 @@ const Profile = () => {
             const res = await api.post('/users/profile-picture', fd, { headers: { 'Content-Type': 'multipart/form-data' } });
             const updated = { ...user, profilePictureUrl: res.data?.data?.profilePictureUrl };
             sessionStorage.setItem('techstore_user', JSON.stringify(updated));
-            setProfileMsg({ type: 'success', text: 'Photo mise à jour ! Rechargez pour voir.' });
+            updateUser({ profilePictureUrl: res.data?.data?.profilePictureUrl });
+            setProfileMsg({ type: 'success', text: 'Photo mise à jour !' });
         } catch {
             setProfileMsg({ type: 'error', text: 'Erreur upload photo.' });
         } finally { setUploadingPhoto(false); if (e.target) e.target.value = null; }

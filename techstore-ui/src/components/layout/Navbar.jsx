@@ -285,8 +285,8 @@ const Navbar = () => {
                                         className="flex items-center gap-2.5 pl-1.5 pr-3 py-1 rounded-full bg-slate-100/90 dark:bg-white/[0.06] hover:bg-slate-200/80 dark:hover:bg-white/10 border border-slate-200 dark:border-white/10 transition-all"
                                     >
                                         <div className="w-7 h-7 rounded-full bg-gradient-to-br from-indigo-500 to-blue-600 text-white flex items-center justify-center text-xs font-black shadow-sm overflow-hidden shrink-0 ring-2 ring-indigo-500/20">
-                                            {user?.avatarUrl ? (
-                                                <img src={user.avatarUrl} alt={displayName} className="w-full h-full object-cover" />
+                                            {(user?.avatarUrl || user?.profilePictureUrl) ? (
+                                                <img src={user.profilePictureUrl || user.avatarUrl} alt={displayName} className="w-full h-full object-cover" />
                                             ) : (
                                                 userInitial
                                             )}
@@ -316,8 +316,8 @@ const Navbar = () => {
                                             >
                                                 <div className="px-4 py-3 border-b border-slate-100 dark:border-white/5 flex items-center gap-3 bg-slate-50/70 dark:bg-white/[0.02]">
                                                     <div className="w-9 h-9 rounded-full bg-gradient-to-br from-indigo-500 to-blue-600 text-white flex items-center justify-center text-sm font-black shrink-0 overflow-hidden">
-                                                        {user?.avatarUrl ? (
-                                                            <img src={user.avatarUrl} alt={fullName} className="w-full h-full object-cover" />
+                                                        {(user?.avatarUrl || user?.profilePictureUrl) ? (
+                                                            <img src={user.profilePictureUrl || user.avatarUrl} alt={fullName} className="w-full h-full object-cover" />
                                                         ) : (
                                                             userInitial
                                                         )}
