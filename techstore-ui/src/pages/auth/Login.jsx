@@ -30,7 +30,7 @@ const Login = () => {
                 const { user, token } = res.data;
                 saveAuth(user, token);
                 setTimeout(() => {
-                    if (user.role === "ADMIN" || user.role === "ROLE_ADMIN") {
+                    if (["ADMIN", "ROLE_ADMIN", "SAV_AGENT", "ROLE_SAV_AGENT"].includes(user.role)) {
                         navigate("/admin");
                     } else {
                         navigate("/profile");

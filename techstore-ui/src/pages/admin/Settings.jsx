@@ -1264,7 +1264,9 @@ const Settings = () => {
     const { theme } = useTheme();
     const { notificationConfig, updateNotificationConfig } = useToast();
     const { stockConfig, updateStockConfig } = useStockConfig();
+    const { sidebarPosition } = useAdminLayout();
     const isDark = theme === 'dark';
+    const isHorizontal = sidebarPosition === 'horizontal';
 
     const [activeSection, setActiveSection]   = useState('identity.name');
     const [openCategories, setOpenCategories] = useState({ identity: true });
@@ -1619,7 +1621,7 @@ const Settings = () => {
                 </div>
 
                 {/* ── BARRE DE SAUVEGARDE (footer) ── */}
-                <div className={`mt-4 px-5 py-3 rounded-2xl flex items-center justify-between gap-4 border ${isDark ? 'bg-[#111421] border-white/5' : 'bg-white border-gray-200 shadow-sm'}`}>
+                <div className={`mt-4 px-5 py-3 rounded-2xl flex items-center justify-between gap-4 border ${isDark ? 'bg-[#111421] border-white/5' : 'bg-white border-gray-200 shadow-sm'} ${isHorizontal ? 'mb-20' : ''}`}>
                     <div className="flex items-center gap-3">
                         <div className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full border ${isDark ? 'bg-indigo-500/10 border-indigo-500/20' : 'bg-indigo-50 border-indigo-200'}`}>
                             <span className="text-xs font-black text-indigo-500">DAKORA BUSINESS v1.0.0</span>
@@ -1672,7 +1674,7 @@ const MobileSettingsPanel = ({ categories, openCategories, toggleCategory, activ
     return (
         <>
             <button type="button" onClick={() => setOpen(true)}
-                className="fixed bottom-6 right-6 z-50 p-4 rounded-full bg-indigo-600 text-white shadow-2xl shadow-indigo-500/30">
+                className="fixed top-24 right-4 z-50 p-4 rounded-full bg-indigo-600 text-white shadow-2xl shadow-indigo-500/30">
                 <SettingsIcon size={20} />
             </button>
             <AnimatePresence>

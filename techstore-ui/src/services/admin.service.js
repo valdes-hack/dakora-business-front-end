@@ -30,6 +30,16 @@ const AdminService = {
         return response.data;
     },
 
+    getUserById: async (id) => {
+        const response = await api.get(`/admin/users/${id}`);
+        return response.data;
+    },
+
+    getVisitorSessions: async () => {
+        const response = await api.get('/admin/analytics/visitor-sessions');
+        return response.data;
+    },
+
     deleteUser: async (id) => {
         const response = await api.delete(`/admin/users/${id}`);
         return response.data;

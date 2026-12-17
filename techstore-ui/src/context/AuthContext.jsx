@@ -38,11 +38,20 @@ export const AuthProvider = ({ children }) => {
         setToken(null);
     };
 
+    const updateUser = (patch) => {
+        const updated = { ...user, ...patch };
+        sessionStorage.setItem('techstore_user', JSON.stringify(updated));
+        setUser(updated);
+    };
+
     const hasPermission = (p) => user?.permissions?.includes(p);
     const isAdmin = () => user?.role === 'ADMIN' || user?.role === 'ROLE_ADMIN';
+    // Un agent SAV accède aussi à l'espace d'administration, avec un menu restreint
+    const isStaff = () => ['ADMIN', 'ROLE_ADMIN', 'SAV_AGENT', 'ROLE_SAV_AGENT'].includes(user?.role);
+    const role = user?.role ? user.role.replace('ROLE_', '') : null;
 
     return (
-        <AuthContext.Provider value={{ user, token, loading, isAuthenticated: !!user, login, logout, hasPermission, isAdmin }}>
+        <AuthContext.Provider value={{ user, token, loading, isAuthenticated: !!user, login, logout, updateUser, hasPermission, isAdmin, isStaff, role }}>
             {children}
         </AuthContext.Provider>
     );
