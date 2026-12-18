@@ -101,6 +101,12 @@ export const MENU_GROUPS = [
         ]
     },
     {
+        label: 'Communication',
+        items: [
+            { icon: <Share2 size={20} />,  label: 'Publication auto', path: '/admin/auto-publish', roles: ['ADMIN'] },
+        ]
+    },
+    {
         label: 'Paramètres & Contenu',
         items: [
             { icon: <Settings size={20} />,   label: 'Paramètres',    path: '/admin/settings', roles: ['ADMIN'] },
