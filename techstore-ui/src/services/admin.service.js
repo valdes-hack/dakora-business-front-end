@@ -40,6 +40,35 @@ const AdminService = {
         return response.data;
     },
 
+    // ==========================================
+    // 📣 PUBLICATION AUTOMATIQUE MULTIRÉSEAUX
+    // ==========================================
+
+    getSocialAccounts: async () => {
+        const response = await api.get('/admin/social/accounts');
+        return response.data;
+    },
+
+    getSocialAuthorizeUrl: async (platform) => {
+        const response = await api.get(`/admin/social/authorize/${platform}`);
+        return response.data;
+    },
+
+    publishSocial: async (payload) => {
+        const response = await api.post('/admin/social/publish', payload);
+        return response.data;
+    },
+
+    getSocialHistory: async (params = {}) => {
+        const response = await api.get('/admin/social/history', { params });
+        return response.data;
+    },
+
+    retrySocialPost: async (postId) => {
+        const response = await api.post(`/admin/social/retry/${postId}`);
+        return response.data;
+    },
+
     deleteUser: async (id) => {
         const response = await api.delete(`/admin/users/${id}`);
         return response.data;
