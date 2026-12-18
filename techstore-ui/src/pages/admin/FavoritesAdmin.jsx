@@ -1,18 +1,19 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTheme } from '../../context/ThemeContext';
 import { useToast } from '../../context/ToastContext';
 import AdminService from '../../services/admin.service';
-import FavoriteService from '../../services/favorite.service';
 import FavoritesCarousel from '../../components/home/FavoritesCarousel';
 import {
-    RefreshCw, Save, RotateCcw, Eye, EyeOff, Heart, PlayCircle
+    RefreshCw, Save, RotateCcw, Eye, EyeOff, Heart, PlayCircle,
+    Package, Search, CheckCircle2, X, Star
 } from 'lucide-react';
 
 /**
- * Administration « Favoris & animations » :
- * choisit la présentation de la section « Nos produits favoris » de l'accueil,
- * règle ses paramètres, prévisualise avec de vrais produits favoris,
- * puis sauvegarde dans les paramètres centraux (persistants).
+ * Administration « Favoris & animations »
+ *
+ * Section 1 : Produits vitrine — l'admin choisit manuellement les produits
+ *             qui apparaissent dans la section "Nos produits favoris" de l'accueil.
+ * Section 2 : Animation & paramètres — style et vitesse du carrousel.
  */
 
 const ANIMATIONS = [
@@ -37,6 +38,7 @@ const DEFAULTS = {
     favoritesVisibleCount: 3,
     favoritesEnabled: true,
     favoritesTitle: 'Nos produits favoris',
+    featuredProductIds: [],
 };
 
 const FavoritesAdmin = () => {
@@ -44,38 +46,103 @@ const FavoritesAdmin = () => {
     const { notifyAction, notifyError } = useToast();
     const isDark = theme === 'dark';
 
+    // ── Settings animation ──
     const [saved, setSaved] = useState({ ...DEFAULTS });
     const [draft, setDraft] = useState({ ...DEFAULTS });
-    const [sample, setSample] = useState([]);
     const [loading, setLoading] = useState(true);
     const [previewOn, setPreviewOn] = useState(true);
     const [saving, setSaving] = useState(false);
 
-    useEffect(() => {
-        (async () => {
-            try {
-                const res = await AdminService.getPublicSettings();
-                const s = res?.status === 'success' ? res.data || {} : {};
+    // ── Catalogue & sélection vitrine ──
+    const [allProducts, setAllProducts] = useState([]);
+    const [vitrine, setVitrine] = useState([]); // IDs sélectionnés comme vitrine
+    const [savedVitrine, setSavedVitrine] = useState([]);
+    const [savingVitrine, setSavingVitrine] = useState(false);
+    const [searchVitrine, setSearchVitrine] = useState('');
+    const [catFilter, setCatFilter] = useState('Toutes');
+
+    const loadAll = useCallback(async () => {
+        setLoading(true);
+        try {
+            const [settRes, prodRes] = await Promise.all([
+                AdminService.getPublicSettings(),
+                AdminService.getAdminProducts(),
+            ]);
+            if (settRes?.status === 'success') {
+                const s = settRes.data || {};
                 const merged = { ...DEFAULTS };
                 Object.keys(DEFAULTS).forEach(k => { if (s[k] !== undefined && s[k] !== null) merged[k] = s[k]; });
                 setSaved(merged);
                 setDraft(merged);
-            } catch {
-                notifyError('Paramètres introuvables : backend en cours de réveil.', 'Favoris');
-            } finally {
-                setLoading(false);
+                const ids = Array.isArray(s.featuredProductIds) ? s.featuredProductIds : [];
+                setVitrine(ids);
+                setSavedVitrine(ids);
             }
-        })();
-        FavoriteService.getTopFavorites(12)
-            .then(res => { if (res?.status === 'success') setSample(res.data || []); })
-            .catch(() => setSample([]));
+            const raw = prodRes?.data;
+            const list = Array.isArray(raw) ? raw : (raw?.content || []);
+            setAllProducts(list);
+        } catch {
+            notifyError('Paramètres introuvables : backend en cours de réveil.', 'Favoris');
+        } finally {
+            setLoading(false);
+        }
     }, []); // eslint-disable-line
+
+    useEffect(() => { loadAll(); }, []); // eslint-disable-line
 
     const set = (k, v) => setDraft(d => ({ ...d, [k]: v }));
 
     const dirty = useMemo(
-        () => Object.keys(DEFAULTS).some(k => String(draft[k]) !== String(saved[k])),
+        () => Object.keys(DEFAULTS).filter(k => k !== 'featuredProductIds').some(k => String(draft[k]) !== String(saved[k])),
         [draft, saved]
+    );
+
+    const vitrineDirty = useMemo(
+        () => JSON.stringify([...vitrine].sort()) !== JSON.stringify([...savedVitrine].sort()),
+        [vitrine, savedVitrine]
+    );
+
+    // ── Produits filtrés pour la sélection vitrine ──
+    const categories = useMemo(
+        () => ['Toutes', ...Array.from(new Set(allProducts.map(p => p.categoryName).filter(Boolean)))],
+        [allProducts]
+    );
+
+    const filteredProducts = useMemo(() => {
+        const s = searchVitrine.trim().toLowerCase();
+        return allProducts.filter(p => {
+            if (catFilter !== 'Toutes' && p.categoryName !== catFilter) return false;
+            if (!s) return true;
+            return `${p.name || ''} ${p.sku || ''} ${p.brand || ''}`.toLowerCase().includes(s);
+        });
+    }, [allProducts, searchVitrine, catFilter]);
+
+    const toggleVitrine = (id) =>
+        setVitrine(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]);
+
+    const selectAllFiltered = () => {
+        const ids = filteredProducts.map(p => p.id);
+        const allIn = ids.every(id => vitrine.includes(id));
+        setVitrine(allIn ? vitrine.filter(id => !ids.includes(id)) : Array.from(new Set([...vitrine, ...ids])));
+    };
+
+    const saveVitrine = async () => {
+        setSavingVitrine(true);
+        try {
+            await AdminService.updateSettings({ featuredProductIds: vitrine });
+            setSavedVitrine([...vitrine]);
+            notifyAction('update', `${vitrine.length} produit(s) vitrine`, 'Vitrine mise à jour');
+        } catch (e) {
+            notifyError(e.response?.data?.message || 'Sauvegarde impossible.', 'Vitrine');
+        } finally {
+            setSavingVitrine(false);
+        }
+    };
+
+    // ── Produits vitrine réels pour l'aperçu ──
+    const vitrineProducts = useMemo(
+        () => allProducts.filter(p => vitrine.includes(p.id)),
+        [allProducts, vitrine]
     );
 
     const save = async () => {
@@ -116,34 +183,128 @@ const FavoritesAdmin = () => {
 
     return (
         <div className="space-y-8">
+            {/* ── EN-TÊTE ── */}
             <header className="flex flex-col md:flex-row md:justify-between md:items-center gap-4">
                 <div>
                     <h2 className={`text-3xl sm:text-4xl font-black italic tracking-tighter ${isDark ? 'text-white' : 'text-[#1e293b]'}`}>
                         Favoris & animations<span className="text-indigo-500">.</span>
                     </h2>
                     <p className={`text-xs font-bold mt-1 ${isDark ? 'text-gray-400' : 'text-slate-500'}`}>
-                        Présentation de la section « Nos produits favoris » sur la page d'accueil
+                        Choisissez vos produits vitrine et leur animation sur la page d'accueil
                     </p>
                 </div>
-                <div className="flex flex-wrap gap-2">
-                    <button onClick={() => setPreviewOn(p => !p)}
-                        className={`flex items-center gap-2 px-4 py-2.5 rounded-2xl border-2 font-black text-[11px] uppercase tracking-widest transition-all ${
-                            previewOn ? 'border-indigo-500 text-indigo-500' : `border-white/10 text-gray-400 ${isDark ? '' : 'border-gray-200'}`
-                        }`}>
-                        {previewOn ? <EyeOff size={14} /> : <Eye size={14} />} {previewOn ? 'Masquer l\'aperçu' : 'Prévisualiser'}
-                    </button>
-                    <button onClick={() => setDraft({ ...DEFAULTS })}
-                        className="flex items-center gap-2 px-4 py-2.5 rounded-2xl font-black text-[11px] uppercase tracking-widest border border-gray-300 dark:border-white/10 text-gray-500 hover:text-slate-800 dark:hover:text-white transition-all">
-                        <RotateCcw size={14} /> Réinitialiser
-                    </button>
-                    <button onClick={save} disabled={saving || !dirty}
-                        className="flex items-center gap-2 px-6 py-2.5 rounded-2xl bg-indigo-600 text-white font-black text-[11px] uppercase tracking-widest hover:bg-indigo-700 disabled:opacity-40 shadow-lg shadow-indigo-500/30 transition-all">
-                        {saving ? <RefreshCw size={14} className="animate-spin" /> : <Save size={14} />} Enregistrer
-                    </button>
-                </div>
+                <button onClick={loadAll}
+                    className={`p-2.5 rounded-2xl border transition-all ${isDark ? 'bg-white/5 border-white/10 hover:bg-white/10' : 'bg-white border-gray-200 hover:bg-gray-50'}`}
+                    title="Rafraîchir">
+                    <RefreshCw size={15} className="text-indigo-500" />
+                </button>
             </header>
 
-            {/* Activation & titre */}
+            {/* ── SECTION 1 : PRODUITS VITRINE ── */}
+            <section className={`p-6 rounded-3xl border space-y-5 ${isDark ? 'bg-[#161926] border-white/5' : 'bg-white border-gray-100 shadow-sm'}`}>
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                    <div>
+                        <h3 className={`text-sm font-black flex items-center gap-2 ${isDark ? 'text-white' : 'text-slate-800'}`}>
+                            <Star size={16} className="text-indigo-500" />
+                            Produits vitrine
+                        </h3>
+                        <p className={`text-[11px] font-bold mt-0.5 ${isDark ? 'text-gray-500' : 'text-slate-400'}`}>
+                            Ces produits apparaissent dans la section « {draft.favoritesTitle} » de la page d'accueil.
+                            C'est toi qui les choisis.
+                        </p>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                        <span className={`text-[10px] font-black uppercase px-3 py-2 rounded-xl border ${isDark ? 'bg-indigo-500/10 border-indigo-500/30 text-indigo-400' : 'bg-indigo-50 border-indigo-200 text-indigo-600'}`}>
+                            {vitrine.length} sélectionné(s)
+                        </span>
+                        <button onClick={saveVitrine} disabled={savingVitrine || !vitrineDirty}
+                            className="flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-indigo-600 text-white font-black text-[11px] uppercase tracking-widest hover:bg-indigo-700 disabled:opacity-40 shadow-lg shadow-indigo-500/30 transition-all">
+                            {savingVitrine ? <RefreshCw size={13} className="animate-spin" /> : <Save size={13} />}
+                            Enregistrer la vitrine
+                        </button>
+                    </div>
+                </div>
+
+                {/* Produits sélectionnés (chips) */}
+                {vitrine.length > 0 && (
+                    <div className="flex flex-wrap gap-2">
+                        {vitrineProducts.map(p => (
+                            <span key={p.id} className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[10px] font-black border ${isDark ? 'bg-indigo-500/10 border-indigo-500/30 text-indigo-300' : 'bg-indigo-50 border-indigo-200 text-indigo-700'}`}>
+                                {p.name}
+                                <button type="button" onClick={() => toggleVitrine(p.id)} className="hover:text-red-400 transition-colors">
+                                    <X size={11} />
+                                </button>
+                            </span>
+                        ))}
+                    </div>
+                )}
+
+                {/* Filtres */}
+                <div className="flex flex-wrap items-center gap-2">
+                    <div className={`flex items-center gap-2 px-4 py-2.5 rounded-2xl border flex-1 min-w-[200px] ${isDark ? 'bg-white/5 border-white/10' : 'bg-gray-50 border-gray-200'}`}>
+                        <Search size={14} className="text-indigo-500 shrink-0" />
+                        <input value={searchVitrine} onChange={e => setSearchVitrine(e.target.value)}
+                            placeholder="Nom, référence, marque…"
+                            className={`bg-transparent outline-none text-xs font-bold w-full ${isDark ? 'placeholder:text-gray-500' : 'placeholder:text-slate-400'}`} />
+                    </div>
+                    <select value={catFilter} onChange={e => setCatFilter(e.target.value)}
+                        className={`px-4 py-2.5 rounded-2xl text-xs font-bold border outline-none ${isDark ? 'bg-white/5 border-white/10' : 'bg-white border-gray-200'}`}>
+                        {categories.map(c => <option key={c} value={c}>{c}</option>)}
+                    </select>
+                    <button onClick={selectAllFiltered}
+                        className="px-4 py-2.5 rounded-2xl text-[11px] font-black uppercase bg-indigo-600/10 text-indigo-500 hover:bg-indigo-600 hover:text-white transition-all">
+                        Tout sélectionner ({filteredProducts.length})
+                    </button>
+                </div>
+
+                {/* Grille produits */}
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-3 max-h-[420px] overflow-y-auto pr-1 custom-scrollbar">
+                    {filteredProducts.map(p => {
+                        const active = vitrine.includes(p.id);
+                        const img = p.images && p.images.length ? p.images[0]?.url : null;
+                        return (
+                            <button key={p.id} type="button" onClick={() => toggleVitrine(p.id)}
+                                className={`text-left p-3 rounded-2xl border-2 cursor-pointer transition-all ${
+                                    active ? 'border-indigo-600 bg-indigo-600/10 shadow shadow-indigo-500/20'
+                                           : isDark ? 'border-white/5 bg-[#111421] hover:border-indigo-500/40' : 'border-gray-100 bg-white hover:border-indigo-300'
+                                }`}>
+                                <div className={`relative aspect-square rounded-xl overflow-hidden mb-2 flex items-center justify-center ${isDark ? 'bg-white/5' : 'bg-gray-100'}`}>
+                                    {img
+                                        ? <img src={img} alt={p.name} className="w-full h-full object-cover" />
+                                        : <Package size={18} className="opacity-20" />}
+                                    {active && (
+                                        <div className="absolute inset-0 bg-indigo-600/20 flex items-center justify-center">
+                                            <CheckCircle2 size={22} className="text-indigo-400" />
+                                        </div>
+                                    )}
+                                </div>
+                                <p className={`text-[11px] font-black truncate ${isDark ? 'text-white' : 'text-slate-800'}`}>{p.name}</p>
+                                <p className="text-[10px] text-indigo-500 font-bold">
+                                    {p.discountPrice != null
+                                        ? `${Number(p.discountPrice).toLocaleString('fr-FR')} F`
+                                        : p.basePrice != null
+                                            ? `${Number(p.basePrice).toLocaleString('fr-FR')} F`
+                                            : '—'}
+                                </p>
+                                <div className="flex items-center justify-between mt-0.5">
+                                    <span className={`text-[9px] font-bold truncate ${isDark ? 'text-gray-500' : 'text-slate-400'}`}>{p.categoryName || '—'}</span>
+                                    <span className={`text-[9px] font-black ${p.stockQty > 0 ? 'text-emerald-500' : 'text-red-400'}`}>
+                                        {p.stockQty > 0 ? `×${p.stockQty}` : '0'}
+                                    </span>
+                                </div>
+                                <span className="text-[9px] opacity-30 font-mono block mt-0.5 truncate">{p.sku || p.id}</span>
+                            </button>
+                        );
+                    })}
+                    {filteredProducts.length === 0 && (
+                        <p className={`col-span-full text-center text-xs font-bold py-8 ${isDark ? 'text-gray-500' : 'text-slate-400'}`}>
+                            Aucun produit pour ce filtre.
+                        </p>
+                    )}
+                </div>
+            </section>
+
+            {/* ── SECTION 2 : ANIMATION & TITRE ── */}
             <section className={`p-6 rounded-3xl border grid grid-cols-1 md:grid-cols-3 gap-4 ${isDark ? 'bg-[#161926] border-white/5' : 'bg-white border-gray-100 shadow-sm'}`}>
                 <label className="flex items-center justify-between gap-3">
                     <span className={`text-xs font-black ${isDark ? 'text-white' : 'text-slate-800'}`}>Section activée</span>
@@ -158,10 +319,28 @@ const FavoritesAdmin = () => {
                 </label>
             </section>
 
+            {/* Boutons d'action animation */}
+            <div className="flex flex-wrap gap-2 justify-end">
+                <button onClick={() => setPreviewOn(p => !p)}
+                    className={`flex items-center gap-2 px-4 py-2.5 rounded-2xl border-2 font-black text-[11px] uppercase tracking-widest transition-all ${
+                        previewOn ? 'border-indigo-500 text-indigo-500' : `border-white/10 text-gray-400 ${isDark ? '' : 'border-gray-200'}`
+                    }`}>
+                    {previewOn ? <EyeOff size={14} /> : <Eye size={14} />} {previewOn ? 'Masquer l\'aperçu' : 'Prévisualiser'}
+                </button>
+                <button onClick={() => setDraft({ ...saved })}
+                    className="flex items-center gap-2 px-4 py-2.5 rounded-2xl font-black text-[11px] uppercase tracking-widest border border-gray-300 dark:border-white/10 text-gray-500 hover:text-slate-800 dark:hover:text-white transition-all">
+                    <RotateCcw size={14} /> Réinitialiser
+                </button>
+                <button onClick={save} disabled={saving || !dirty}
+                    className="flex items-center gap-2 px-6 py-2.5 rounded-2xl bg-indigo-600 text-white font-black text-[11px] uppercase tracking-widest hover:bg-indigo-700 disabled:opacity-40 shadow-lg shadow-indigo-500/30 transition-all">
+                    {saving ? <RefreshCw size={14} className="animate-spin" /> : <Save size={14} />} Enregistrer l'animation
+                </button>
+            </div>
+
             {/* Choix de l'animation */}
             <section className="space-y-3">
                 <h3 className={`text-sm font-black uppercase tracking-[0.15em] ${isDark ? 'text-gray-400' : 'text-slate-500'}`}>
-                    Style d'animation des produits favoris
+                    Style d'animation des produits vitrine
                 </h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
                     {ANIMATIONS.map(a => {
@@ -176,7 +355,6 @@ const FavoritesAdmin = () => {
                                     <span className={`text-sm font-black ${isDark ? 'text-white' : 'text-slate-800'}`}>{a.label}</span>
                                     {active && <PlayCircle size={16} className="text-indigo-500" />}
                                 </div>
-                                {/* Vignette illustrant la disposition */}
                                 <div className="flex items-center justify-center gap-2 h-16">
                                     {a.id === 'none' || a.id === 'grid'
                                         ? [0, 1, 2].map(i => <span key={i} className="w-8 h-8 rounded-lg bg-indigo-500/30 border border-indigo-500/40" />)
@@ -195,8 +373,8 @@ const FavoritesAdmin = () => {
             <section className={`p-6 rounded-3xl border grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-5 ${isDark ? 'bg-[#161926] border-white/5' : 'bg-white border-gray-100 shadow-sm'}`}>
                 <Range label="Vitesse (ms / étape)" min={500} max={10000} step={100} value={draft.favoritesSpeedMs} onChange={v => set('favoritesSpeedMs', v)} />
                 <Range label="Durée de transition (ms)" min={0} max={3000} step={50} value={draft.favoritesTransitionMs} onChange={v => set('favoritesTransitionMs', v)} />
-                <Range label="Taille du produit central (%)" min={30} max={160} step={5} value={draft.favoritesCenterSize} onChange={v => set('favoritesCenterSize', v)} />
-                <Range label="Taille des produits latéraux (%)" min={10} max={140} step={5} value={draft.favoritesSideSize} onChange={v => set('favoritesSideSize', v)} />
+                <Range label="Taille produit central (%)" min={30} max={160} step={5} value={draft.favoritesCenterSize} onChange={v => set('favoritesCenterSize', v)} />
+                <Range label="Taille produits latéraux (%)" min={10} max={140} step={5} value={draft.favoritesSideSize} onChange={v => set('favoritesSideSize', v)} />
                 <Range label="Espacement entre produits (px)" min={0} max={120} step={4} value={draft.favoritesGap} onChange={v => set('favoritesGap', v)} />
                 <Range label="Produits visibles" min={2} max={6} step={1} value={draft.favoritesVisibleCount}
                     onChange={v => set('favoritesVisibleCount', v)}
@@ -222,17 +400,17 @@ const FavoritesAdmin = () => {
             {previewOn && (
                 <section className="space-y-3">
                     <h3 className={`text-sm font-black uppercase tracking-[0.15em] flex items-center gap-2 ${isDark ? 'text-gray-400' : 'text-slate-500'}`}>
-                        <Heart size={13} className="text-red-500" /> Aperçu avec vos vrais produits favoris
+                        <Heart size={13} className="text-red-500" /> Aperçu avec tes produits vitrine sélectionnés
                     </h3>
-                    {sample.length > 0 ? (
-                        <FavoritesCarousel products={sample} config={draft} />
+                    {vitrineProducts.length > 0 ? (
+                        <FavoritesCarousel products={vitrineProducts} config={draft} />
                     ) : (
                         <p className={`text-xs font-bold p-6 rounded-3xl border text-center ${isDark ? 'bg-[#161926] border-white/5 text-gray-500' : 'bg-white border-gray-100 text-slate-400'}`}>
-                            Aucun favori client encore enregistré : l'aperçu apparaîtra dès le premier cœur activé par un client.
+                            Sélectionne des produits vitrine ci-dessus pour voir l'aperçu.
                         </p>
                     )}
                     <p className={`text-[10px] font-bold ${isDark ? 'text-gray-500' : 'text-slate-400'}`}>
-                        L'aperçu reflète déjà vos réglages non enregistrés. Les appareils demandant une réduction des animations verront automatiquement la présentation fixe.
+                        L'aperçu reflète déjà tes réglages non enregistrés. Les appareils avec réduction des animations verront automatiquement la présentation fixe.
                     </p>
                 </section>
             )}
@@ -243,7 +421,7 @@ const FavoritesAdmin = () => {
 const Range = ({ label, min, max, step, value, onChange, disabled, hint }) => (
     <label className={disabled ? 'opacity-40' : ''}>
         <span className="text-[10px] font-black uppercase tracking-widest block mb-2">
-            {label} — {value}{hint ? '' : ''}
+            {label} — {value}
         </span>
         <input type="range" min={min} max={max} step={step} value={value} disabled={disabled}
             onChange={(e) => onChange(Number(e.target.value))}

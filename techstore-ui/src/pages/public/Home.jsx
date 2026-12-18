@@ -227,16 +227,30 @@ const Home = () => {
     // Hero slides
     const heroSlides = [];
 
-    // Produits favoris réels (section d'accueil) : aucun produit fictif
+    // Produits vitrine (section d'accueil)
+    // Priorité : featuredProductIds choisis par l'admin dans Favoris & animations.
+    // Fallback : top favoris clients si aucun ID vitrine n'est configuré.
     const [favoritesTop, setFavoritesTop] = useState([]);
 
     useEffect(() => {
         let cancelled = false;
-        FavoriteService.getTopFavorites(12)
-            .then(res => { if (!cancelled && res?.status === 'success') setFavoritesTop(res.data || []); })
-            .catch(() => { /* backend en sommeil : section simplement absente */ });
+        const featuredIds = Array.isArray(settings?.featuredProductIds) ? settings.featuredProductIds : [];
+        if (featuredIds.length > 0 && allProducts.length > 0) {
+            // Ordonner selon l'ordre choisi par l'admin
+            const ordered = featuredIds
+                .map(id => allProducts.find(p => String(p.id) === String(id)))
+                .filter(Boolean);
+            if (!cancelled) setFavoritesTop(ordered);
+        } else if (featuredIds.length > 0) {
+            // allProducts pas encore chargé : on attend (useEffect se relance quand allProducts change)
+        } else {
+            // Pas de vitrine configurée : top favoris clients
+            FavoriteService.getTopFavorites(12)
+                .then(res => { if (!cancelled && res?.status === 'success') setFavoritesTop(res.data || []); })
+                .catch(() => { /* backend en sommeil : section absente */ });
+        }
         return () => { cancelled = true; };
-    }, []);
+    }, [settings?.featuredProductIds, allProducts]);
 
     if (settings?.heroVideoUrl) {
         heroSlides.push({
@@ -455,16 +469,18 @@ const Home = () => {
             </section>
 
             {/* ══════════════════════════════════════
-                ❤️  NOS PRODUITS FAVORIS (juste après la bannière)
+                ❤️  PRODUITS VITRINE / NOS PRODUITS FAVORIS (juste après la bannière)
             ══════════════════════════════════════ */}
             {favoritesTop.length > 0 && settings?.favoritesEnabled !== false && (
                 <section className="py-14 sm:py-16 px-5 sm:px-6 max-w-7xl mx-auto">
                     <SectionHeader
-                        label="Favoris des clients"
+                        label={Array.isArray(settings?.featuredProductIds) && settings.featuredProductIds.length > 0 ? "Sélection de l'admin" : "Favoris des clients"}
                         title={settings?.favoritesTitle || "Nos produits favoris"}
-                        subtitle="Les produits que nos clients plébiscitent, mis en scène en direct."
-                        linkTo="/profile"
-                        linkText="Mes favoris"
+                        subtitle={Array.isArray(settings?.featuredProductIds) && settings.featuredProductIds.length > 0
+                            ? "Les produits mis en avant par notre équipe."
+                            : "Les produits que nos clients plébiscitent, mis en scène en direct."}
+                        linkTo="/catalog"
+                        linkText="Voir la boutique"
                     />
                     <FavoritesCarousel
                         products={favoritesTop}

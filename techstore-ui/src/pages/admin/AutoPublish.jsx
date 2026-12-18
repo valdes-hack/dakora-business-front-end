@@ -84,6 +84,8 @@ const AutoPublish = () => {
     const [productLink, setProductLink] = useState('');
     const [overrides, setOverrides] = useState({});
     const [guideOpen, setGuideOpen] = useState(false);
+    // Carte réseau dont le guide pas-à-pas est ouvert
+    const [openGuideFor, setOpenGuideFor] = useState(null);
 
     const [history, setHistory] = useState([]);
     const [histFilters, setHistFilters] = useState({ platform: '', status: '', from: '', to: '' });
@@ -266,7 +268,8 @@ const AutoPublish = () => {
                         const active = selectedPlatforms.includes(a.platform);
                         const connectable = ['FACEBOOK', 'INSTAGRAM', 'TIKTOK'].includes(a.platform);
                         return (
-                            <div key={a.platform}
+                            <React.Fragment key={a.platform}>
+                            <div
                                 onClick={() => togglePlatform(a.platform)}
                                 className={`p-5 rounded-3xl border-2 cursor-pointer transition-all ${
                                     active
@@ -315,9 +318,11 @@ const AutoPublish = () => {
                                 )}
 
                                 <div className="mt-3 grid grid-cols-2 gap-1.5">
-                                    <button onClick={(e) => { e.stopPropagation(); setGuideOpen(true); }}
-                                        className="py-2 rounded-xl text-[9px] font-black uppercase tracking-wider border border-indigo-500/40 text-indigo-500 hover:bg-indigo-600 hover:text-white transition-all">
-                                        Configurer
+                                    <button onClick={(e) => { e.stopPropagation(); setOpenGuideFor(openGuideFor === a.platform ? null : a.platform); }}
+                                        className={`py-2 rounded-xl text-[9px] font-black uppercase tracking-wider border transition-all ${
+                                            openGuideFor === a.platform ? 'bg-indigo-600 text-white border-indigo-600' : 'border-indigo-500/40 text-indigo-500 hover:bg-indigo-600 hover:text-white'
+                                        }`}>
+                                        {openGuideFor === a.platform ? 'Fermer le guide' : 'Configurer'}
                                     </button>
                                     {connectable && (
                                         <button onClick={(e) => { e.stopPropagation(); connect(a.platform); }}
@@ -343,6 +348,12 @@ const AutoPublish = () => {
                                     </button>
                                 )}
                             </div>
+
+                            {/* Guide pas-à-pas animé directement sous la carte */}
+                            {openGuideFor === a.platform && (
+                                <PlatformGuide platform={a.platform} isDark={isDark} />
+                            )}
+                            </React.Fragment>
                         );
                     })}
                 </div>
@@ -611,6 +622,131 @@ const SectionTitle = ({ children, isDark }) => (
         <ChevronRight size={13} className="text-indigo-500" />{children}
     </h3>
 );
+
+/* ── GUIDE PAS-À-PAS PAR PLATEFORME (animé, claire, directement sous la carte) ── */
+const PLATFORM_STEPS = {
+    FACEBOOK: {
+        color: '#1877F2',
+        emoji: <FacebookIcon />,
+        label: 'Facebook',
+        publicNote: null,
+        steps: [
+            { title: 'Créer une application Meta', body: <>Va sur <a href="https://developers.facebook.com/apps" target="_blank" rel="noopener noreferrer" className="text-indigo-500 font-black hover:underline">developers.facebook.com/apps</a> → "Créer une application" → choisir le type <b>Business</b>. Nomme-la par exemple "DAKORA BUSINESS Publisher".</> },
+            { title: 'Ajouter les produits API', body: <>Dans ton app, ajoute : <b>Facebook Login</b> et <b>Pages API</b>. Active les permissions : <code className="bg-indigo-500/10 text-indigo-500 px-1 rounded">pages_manage_posts</code> <code className="bg-indigo-500/10 text-indigo-500 px-1 rounded">pages_show_list</code> <code className="bg-indigo-500/10 text-indigo-500 px-1 rounded">pages_read_engagement</code>.</> },
+            { title: 'Récupérer l\'ID et le secret', body: <>Paramètres de l'application → Général → copie l'<b>ID de l'application</b> et la <b>Clé secrète</b> (clique sur "Afficher").</> },
+            { title: 'Déclarer l\'URL de redirection', body: <>Facebook Login → Paramètres → colle exactement : <code className="bg-indigo-500/10 text-indigo-500 px-1 rounded text-[9px]">https://TON-BACKEND.onrender.com/api/v1/social/oauth/meta/callback</code> (remplace TON-BACKEND).</> },
+            { title: 'Coller les clés dans Render', body: <>Render → ton service backend → Environment. Ajoute : <b>META_APP_ID</b>, <b>META_APP_SECRET</b>, <b>META_REDIRECT_URI</b>, <b>SOCIAL_TOKEN_SECRET</b> (phrase secrète inventée), <b>APP_PUBLIC_BASE_URL</b> (URL backend sans slash). Redéploie.</> },
+            { title: 'Connecter le compte', body: <>Clique le bouton <b>Connecter</b> sur la carte Facebook. Autorise avec le compte administrateur de ta Page. La Page apparaîtra "Compte lié".</> },
+        ],
+    },
+    INSTAGRAM: {
+        color: '#D62976',
+        emoji: <InstagramIcon />,
+        label: 'Instagram',
+        publicNote: null,
+        steps: [
+            { title: 'Compte Instagram professionnel', body: <>Ton Instagram doit être de type <b>Entreprise</b> ou <b>Créateur</b>. Va dans Paramètres Instagram → "Passer au compte professionnel".</> },
+            { title: 'Lier à ta Page Facebook', body: <>Paramètres Instagram → Compte → <b>Page associée</b> → choisir ta Page Facebook. Sans ce lien, Meta refuse la publication.</> },
+            { title: 'Activer Instagram Platform', body: <>Dans ton app Meta, ajoute le produit <b>Instagram Platform</b>. Demande la permission <code className="bg-pink-500/10 text-pink-500 px-1 rounded">instagram_content_publish</code> et <code className="bg-pink-500/10 text-pink-500 px-1 rounded">instagram_basic</code>.</> },
+            { title: 'Même config Render que Facebook', body: <>Si tu as déjà configuré Facebook (META_APP_ID, META_APP_SECRET, META_REDIRECT_URI), c'est suffisant. Instagram est lié automatiquement à la même app.</> },
+            { title: 'Connecter (même bouton Meta)', body: <>Clique <b>Connecter</b> sur la carte Instagram. L'OAuth Meta connecte la Page Facebook ET le compte Instagram professionnel en une seule fois.</> },
+        ],
+    },
+    TIKTOK: {
+        color: '#FE2C55',
+        emoji: <TikTokIcon />,
+        label: 'TikTok',
+        publicNote: 'Publication assistée : TikTok exige un audit de l\'application avant que les posts soient publics. Sans audit, chaque post reste privé.',
+        steps: [
+            { title: 'Créer une app sur le portail TikTok', body: <><a href="https://developers.tiktok.com" target="_blank" rel="noopener noreferrer" className="text-indigo-500 font-black hover:underline">developers.tiktok.com</a> → "Create App" → type <b>Web</b>. Ajoute le produit <b>Content Posting API</b>.</> },
+            { title: 'Récupérer les identifiants', body: <>Dans l'app : <b>Client Key</b> et <b>Client Secret</b>. Définis aussi l'URL de redirection : <code className="text-[9px] bg-red-500/10 text-red-400 px-1 rounded">https://TON-BACKEND.onrender.com/api/v1/social/oauth/tiktok/callback</code>.</> },
+            { title: 'Coller dans Render', body: <>Ajoute <b>TIKTOK_CLIENT_KEY</b>, <b>TIKTOK_CLIENT_SECRET</b>, <b>TIKTOK_REDIRECT_URI</b>. Redéploie le backend.</> },
+            { title: 'Demander l\'audit TikTok', body: <>Sur le portail TikTok, soumets une demande d'audit pour le scope "video.publish". Pendant l'audit (2-6 semaines), les posts restent privés. Utilise la <b>Publication assistée</b> en attendant.</> },
+        ],
+    },
+    WHATSAPP_STATUS: {
+        color: '#25D366',
+        emoji: <WhatsAppIcon />,
+        label: 'Statut WhatsApp',
+        publicNote: 'Publication assistée uniquement : aucune API officielle ne permet de poster un statut WhatsApp. Le module prépare le texte et l\'image — tu les copies et publie depuis l\'app.',
+        steps: [
+            { title: 'Aucune configuration requise', body: <>WhatsApp ne propose pas d'API de statut. Sélectionne cette plateforme dans la liste, prépare ta publication, puis clique <b>Publication assistée</b>.</> },
+            { title: 'Utiliser le bouton assisté', body: <>Le bouton copie le texte préparé dans ton presse-papier et ouvre WhatsApp Web. Colle le texte et ajoute l'image du produit pour créer ton statut.</> },
+        ],
+    },
+    MESSENGER: {
+        color: '#006AFF',
+        emoji: <MessengerIcon />,
+        label: 'Messenger',
+        publicNote: 'Publication assistée : Messenger gère des messages privés, pas de publication publique. L\'API Messenger est destinée aux conversations service client.',
+        steps: [
+            { title: 'Aucune configuration requise', body: <>Messenger n'est pas une surface de publication publique. Utilise-le pour partager tes produits directement en message privé avec tes clients.</> },
+            { title: 'Utiliser le bouton assisté', body: <>Clique <b>Publication assistée</b> : le texte est copié et Messenger s'ouvre. Tu peux coller le contenu dans une conversation existante.</> },
+        ],
+    },
+};
+
+const PlatformGuide = ({ platform, isDark }) => {
+    const [step, setStep] = useState(0);
+    const data = PLATFORM_STEPS[platform];
+    if (!data) return null;
+    const steps = data.steps;
+    return (
+        <div className={`mt-2 rounded-3xl border-2 border-dashed overflow-hidden transition-all ${isDark ? 'border-indigo-500/30 bg-[#111421]' : 'border-indigo-300 bg-indigo-50/70'}`}
+            style={{ animation: 'fav-pop 0.35s ease-out both' }}>
+            {/* En-tête */}
+            <div className="p-5 pb-0">
+                <div className="flex items-center gap-3 mb-3">
+                    {data.emoji}
+                    <span className={`text-sm font-black ${isDark ? 'text-white' : 'text-slate-800'}`}>
+                        Guide de configuration — {data.label}
+                    </span>
+                </div>
+                {data.publicNote && (
+                    <p className="text-[10px] font-bold text-amber-500 bg-amber-500/10 border border-amber-500/30 rounded-xl px-3 py-2 mb-3 leading-relaxed">
+                        ⚠ {data.publicNote}
+                    </p>
+                )}
+                {/* Indicateur d'étapes */}
+                <div className="flex items-center gap-1.5 mb-4">
+                    {steps.map((_, i) => (
+                        <button key={i} type="button" onClick={() => setStep(i)}
+                            className={`h-1.5 rounded-full transition-all duration-300 ${
+                                i === step ? 'bg-indigo-600 w-6' : i < step ? 'bg-emerald-500 w-3' : isDark ? 'bg-white/15 w-3' : 'bg-indigo-200 w-3'
+                            }`} aria-label={`Étape ${i + 1}`} />
+                    ))}
+                </div>
+            </div>
+            {/* Contenu de l'étape */}
+            <div className="px-5 pb-2" key={step} style={{ animation: 'fav-pop 0.25s ease-out both' }}>
+                <div className={`flex items-center gap-2 mb-2`}>
+                    <span className="w-6 h-6 rounded-full bg-indigo-600 text-white text-[10px] font-black flex items-center justify-center shrink-0">{step + 1}</span>
+                    <span className={`text-xs font-black ${isDark ? 'text-white' : 'text-slate-800'}`}>{steps[step].title}</span>
+                </div>
+                <div className={`text-[11px] leading-relaxed ${isDark ? 'text-gray-400' : 'text-slate-600'} ml-8`}>
+                    {steps[step].body}
+                </div>
+            </div>
+            {/* Navigation */}
+            <div className="px-5 pb-5 pt-3 flex gap-2">
+                <button type="button" onClick={() => setStep(s => Math.max(0, s - 1))} disabled={step === 0}
+                    className="flex-1 py-2 rounded-xl text-[10px] font-black uppercase tracking-wider border border-white/10 disabled:opacity-30 hover:bg-white/5 transition-all">
+                    ← Précédent
+                </button>
+                {step < steps.length - 1 ? (
+                    <button type="button" onClick={() => setStep(s => s + 1)}
+                        className="flex-1 py-2 rounded-xl text-[10px] font-black uppercase tracking-wider bg-indigo-600 text-white hover:bg-indigo-500 transition-all">
+                        Suivant →
+                    </button>
+                ) : (
+                    <span className="flex-1 py-2 rounded-xl text-[10px] font-black uppercase tracking-wider text-center bg-emerald-500/15 text-emerald-500 border border-emerald-500/30">
+                        ✓ Configuration terminée
+                    </span>
+                )}
+            </div>
+        </div>
+    );
+};
 
 /* ── GUIDE DE CONFIGURATION INTÉGRÉ À LA PAGE ── */
 const ENV_ROWS = [
