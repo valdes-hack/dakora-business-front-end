@@ -3,11 +3,11 @@ import Navbar from './Navbar';
 import Footer from './Footer';
 import CartDrawer from '../cart/CartDrawer';
 import ChatWidget from '../chat/ChatWidget';
+import BottomNav from './BottomNav';
 import { motion } from 'framer-motion';
 
 const Layout = ({ children }) => {
     return (
-        // La classe 'dark:bg-apple-dark' assure que le fond change pour tout le site ✨
         <div className="min-h-screen bg-white dark:bg-apple-dark transition-colors duration-500 flex flex-col">
             
             {/* Navigation fixe */}
@@ -29,8 +29,13 @@ const Layout = ({ children }) => {
             {/* Bouton flottant de contact & consultation client */}
             <ChatWidget />
 
-            {/* Pied de page */}
-            <Footer />
+            {/* Pied de page – masqué sur mobile (la barre du bas le remplace) */}
+            <div className="hidden md:block">
+                <Footer />
+            </div>
+
+            {/* Barre de navigation fixe en bas – mobile uniquement */}
+            <BottomNav />
         </div>
     );
 };

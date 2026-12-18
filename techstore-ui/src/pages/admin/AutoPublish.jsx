@@ -39,10 +39,17 @@ const PRICE = (p) => {
     return v != null ? `${Number(v).toLocaleString('fr-FR')} F` : 'prix sur demande';
 };
 
-const composeText = ({ description, hashtags, callToAction }, products, platform) => {
+const composeText = ({ description, hashtags, callToAction, promoPrice }, products, platform, override) => {
+    if (override && override.trim()) return override;
     let txt = (description || '').trim();
-    const lines = products.map(p => `• ${p.name} — ${PRICE(p)}${platform === 'FACEBOOK' ? ` (réf. ${p.sku || p.id})` : ''}`);
+    const priceLabel = promoPrice && promoPrice.trim() ? promoPrice : null;
+    const lines = products.map(p => {
+        const price = priceLabel
+            || `${Number(p.discountPrice != null ? p.discountPrice : p.basePrice || 0).toLocaleString('fr-FR')} F`;
+        return `• ${p.name} — ${price}${platform === 'FACEBOOK' ? ` (réf. ${p.sku || p.id})` : ''}`;
+    });
     txt += lines.length ? `\n\n${lines.join('\n')}` : '';
+    if (priceLabel) txt += `\nOffre spéciale : ${priceLabel}`;
     if (callToAction) txt += `\n\n${callToAction}`;
     if (hashtags) txt += `\n\n${hashtags}`;
     if (platform === 'INSTAGRAM' && txt.length > 2000) return txt.slice(0, 1997) + '...';
@@ -72,6 +79,11 @@ const AutoPublish = () => {
     const [previewOpen, setPreviewOpen] = useState(false);
     const [publishing, setPublishing] = useState(false);
     const [lastResult, setLastResult] = useState(null);
+
+    const [promoPrice, setPromoPrice] = useState('');
+    const [productLink, setProductLink] = useState('');
+    const [overrides, setOverrides] = useState({});
+    const [guideOpen, setGuideOpen] = useState(false);
 
     const [history, setHistory] = useState([]);
     const [histFilters, setHistFilters] = useState({ platform: '', status: '', from: '', to: '' });
@@ -161,6 +173,9 @@ const AutoPublish = () => {
                 productIds: selectedIds,
                 platforms: selectedPlatforms,
                 description, hashtags, callToAction,
+                promoPrice: promoPrice || null,
+                productLink: productLink || null,
+                platformOverrides: overrides,
             });
             if (res?.status === 'success') {
                 setLastResult(res.data);
@@ -186,8 +201,31 @@ const AutoPublish = () => {
         }
     };
 
+    const testPlatform = async (platform) => {
+        try {
+            const res = await AdminService.testSocialConnection(platform);
+            const data = res?.data || {};
+            if (data.ok) notifyAction('update', data.platform, data.message || 'Connexion valide');
+            else notifyError(data.message || 'Connexion non validée.', 'Test');
+            loadAll();
+        } catch (e) {
+            notifyError(e.response?.data?.message || 'Test impossible : configuration manquante.', 'Test');
+        }
+    };
+
+    const disconnectPlatform = async (platform) => {
+        if (!window.confirm(`Déconnecter le compte ${platform} ? Les publications vers cette plateforme s'arrêteront.`)) return;
+        try {
+            await AdminService.disconnectSocial(platform);
+            notifyAction('delete', platform, 'Compte déconnecté');
+            loadAll();
+        } catch (e) {
+            notifyError(e.response?.data?.message || 'Déconnexion impossible.', 'Déconnexion');
+        }
+    };
+
     const copyAssisted = async (platform) => {
-        const txt = composeText({ description, hashtags, callToAction }, selectedProducts, platform === 'WHATSAPP_STATUS' ? 'FACEBOOK' : platform);
+        const txt = composeText({ description, hashtags, callToAction, promoPrice }, selectedProducts, platform === 'WHATSAPP_STATUS' ? 'FACEBOOK' : platform, overrides[platform]);
         try { await navigator.clipboard.writeText(txt); } catch { /* clipboard indisponible */ }
         if (platform === 'WHATSAPP_STATUS') window.open('https://web.whatsapp.com/', '_blank', 'noopener');
         if (platform === 'TIKTOK') window.open('https://www.tiktok.com/upload', '_blank', 'noopener');
@@ -222,6 +260,7 @@ const AutoPublish = () => {
             {/* ── 1. PLATEFORMES ── */}
             <section className="space-y-3">
                 <SectionTitle isDark={isDark}>1 · Choisir les plateformes</SectionTitle>
+                <SetupGuide isDark={isDark} accounts={accounts} open={guideOpen} onToggle={() => setGuideOpen(p => !p)} />
                 <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4">
                     {accounts.map(a => {
                         const active = selectedPlatforms.includes(a.platform);
@@ -253,6 +292,21 @@ const AutoPublish = () => {
 
                                 <p className={`mt-3 text-[10px] leading-relaxed ${isDark ? 'text-gray-500' : 'text-slate-400'}`}>{a.capability}</p>
 
+                                {a.statusMessage && (
+                                    <p className={`mt-2 text-[10px] font-bold leading-snug ${a.missingPermissions?.length ? 'text-amber-500' : 'text-emerald-500'}`}>
+                                        {a.statusMessage}{a.lastCheckedAt ? ` (${new Date(a.lastCheckedAt).toLocaleString('fr-FR')})` : ''}
+                                    </p>
+                                )}
+                                {(a.missingPermissions || []).length > 0 && (
+                                    <div className="mt-1.5 flex flex-wrap gap-1">
+                                        {a.missingPermissions.map(perm => (
+                                            <span key={perm} className="px-1.5 py-0.5 rounded-md text-[8px] font-black uppercase bg-amber-500/10 text-amber-500 border border-amber-500/30">
+                                                {perm}
+                                            </span>
+                                        ))}
+                                    </div>
+                                )}
+
                                 {(a.missingConfig || []).length > 0 && (
                                     <p className="mt-2 text-[10px] font-bold text-amber-500 flex items-start gap-1.5">
                                         <Info size={11} className="shrink-0 mt-0.5" />
@@ -260,15 +314,31 @@ const AutoPublish = () => {
                                     </p>
                                 )}
 
-                                {connectable && !a.connected && (
-                                    <button onClick={(e) => { e.stopPropagation(); connect(a.platform); }}
-                                        className="mt-3 w-full py-2 rounded-xl text-[10px] font-black uppercase tracking-wider bg-indigo-600 text-white hover:bg-indigo-500 transition-all">
-                                        Connecter le compte
+                                <div className="mt-3 grid grid-cols-2 gap-1.5">
+                                    <button onClick={(e) => { e.stopPropagation(); setGuideOpen(true); }}
+                                        className="py-2 rounded-xl text-[9px] font-black uppercase tracking-wider border border-indigo-500/40 text-indigo-500 hover:bg-indigo-600 hover:text-white transition-all">
+                                        Configurer
                                     </button>
-                                )}
+                                    {connectable && (
+                                        <button onClick={(e) => { e.stopPropagation(); connect(a.platform); }}
+                                            className="py-2 rounded-xl text-[9px] font-black uppercase tracking-wider bg-indigo-600 text-white hover:bg-indigo-500 transition-all">
+                                            {a.connected ? 'Reconnecter' : 'Connecter'}
+                                        </button>
+                                    )}
+                                    <button onClick={(e) => { e.stopPropagation(); testPlatform(a.platform); }}
+                                        className="py-2 rounded-xl text-[9px] font-black uppercase tracking-wider border border-emerald-500/40 text-emerald-500 hover:bg-emerald-500 hover:text-white transition-all">
+                                        Tester
+                                    </button>
+                                    <button onClick={(e) => { e.stopPropagation(); disconnectPlatform(a.platform); }}
+                                        disabled={!a.connected}
+                                        className="py-2 rounded-xl text-[9px] font-black uppercase tracking-wider border border-red-500/40 text-red-500 hover:bg-red-500 hover:text-white disabled:opacity-30 transition-all">
+                                        Déconnecter
+                                    </button>
+                                </div>
+
                                 {['WHATSAPP_STATUS', 'MESSENGER', 'TIKTOK'].includes(a.platform) && selectedPlatforms.includes(a.platform) && (
                                     <button onClick={(e) => { e.stopPropagation(); copyAssisted(a.platform); }}
-                                        className="mt-3 w-full py-2 rounded-xl text-[10px] font-black uppercase tracking-wider border border-indigo-500/40 text-indigo-500 hover:bg-indigo-600 hover:text-white transition-all">
+                                        className="mt-1.5 w-full py-2 rounded-xl text-[9px] font-black uppercase tracking-wider border border-indigo-500/40 text-indigo-500 hover:bg-indigo-600 hover:text-white transition-all">
                                         Publication assistée
                                     </button>
                                 )}
@@ -350,6 +420,31 @@ const AutoPublish = () => {
                         <input value={callToAction} onChange={(e) => setCallToAction(e.target.value)}
                             className={`w-full p-4 rounded-2xl text-xs font-bold outline-none border ${isDark ? 'bg-black/20 border-white/5' : 'bg-gray-50 border-gray-200'}`} />
                     </Field>
+                    <Field label="Prix promotionnel (texte libre, optionnel)" isDark={isDark} icon={<Hash size={12} />}>
+                        <input value={promoPrice} onChange={(e) => setPromoPrice(e.target.value)} placeholder="ex : 89 000 F au lieu de 99 000 F"
+                            className={`w-full p-4 rounded-2xl text-xs font-bold outline-none border ${isDark ? 'bg-black/20 border-white/5' : 'bg-gray-50 border-gray-200'}`} />
+                    </Field>
+                    <Field label="Lien du produit (optionnel)" isDark={isDark} icon={<Eye size={12} />}>
+                        <input value={productLink} onChange={(e) => setProductLink(e.target.value)} placeholder="https://…/product/slug (sinon produit principal)"
+                            className={`w-full p-4 rounded-2xl text-xs font-bold outline-none border ${isDark ? 'bg-black/20 border-white/5' : 'bg-gray-50 border-gray-200'}`} />
+                    </Field>
+
+                    {/* Texte personnalisé par plateforme */}
+                    {selectedPlatforms.filter(pl => ['FACEBOOK', 'INSTAGRAM', 'TIKTOK'].includes(pl)).length > 0 && (
+                        <div className="space-y-3">
+                            <p className={`text-[10px] font-black uppercase tracking-[0.2em] ${isDark ? 'text-gray-500' : 'text-slate-400'}`}>
+                                Personnaliser le texte par plateforme
+                            </p>
+                            {selectedPlatforms.filter(pl => ['FACEBOOK', 'INSTAGRAM', 'TIKTOK'].includes(pl)).map(pl => (
+                                <Field key={pl} label={`Texte spécifique — ${accounts.find(a => a.platform === pl)?.label || pl}`} isDark={isDark} icon={<Megaphone size={12} />}>
+                                    <textarea rows={4} value={overrides[pl] || ''}
+                                        onChange={(e) => setOverrides(o => ({ ...o, [pl]: e.target.value }))}
+                                        placeholder="Laisser vide pour utiliser le texte commun."
+                                        className={`w-full p-4 rounded-2xl text-xs font-bold outline-none border resize-none ${isDark ? 'bg-black/20 border-white/5' : 'bg-gray-50 border-gray-200'}`} />
+                                </Field>
+                            ))}
+                        </div>
+                    )}
                 </div>
 
                 <div className="space-y-4">
@@ -363,10 +458,10 @@ const AutoPublish = () => {
                             <div className="flex items-center gap-2 mb-3">
                                 {PLATFORM_ICONS[pl]}
                                 <span className={`text-xs font-black ${isDark ? 'text-white' : 'text-slate-800'}`}>{accounts.find(a => a.platform === pl)?.label || pl}</span>
-                                <span className="ml-auto text-[9px] font-black text-indigo-500 uppercase">{composeText({ description, hashtags, callToAction }, selectedProducts, pl).length} caractères</span>
+                                <span className="ml-auto text-[9px] font-black text-indigo-500 uppercase">{composeText({ description, hashtags, callToAction, promoPrice }, selectedProducts, pl, overrides[pl]).length} caractères</span>
                             </div>
                             <pre className={`whitespace-pre-wrap text-[11px] font-bold leading-relaxed max-h-40 overflow-y-auto custom-scrollbar ${isDark ? 'text-gray-300' : 'text-slate-600'}`}>
-                                {composeText({ description, hashtags, callToAction }, selectedProducts.length ? selectedProducts : filteredProducts.slice(0, 1), pl)}
+                                {composeText({ description, hashtags, callToAction, promoPrice }, selectedProducts.length ? selectedProducts : filteredProducts.slice(0, 1), pl, overrides[pl])}
                             </pre>
                         </div>
                     ))}
@@ -499,7 +594,7 @@ const AutoPublish = () => {
                                     <div className="flex items-center gap-2 mb-2">{PLATFORM_ICONS[pl]}
                                         <span className="text-xs font-black">{accounts.find(a => a.platform === pl)?.label || pl}</span></div>
                                     <pre className={`whitespace-pre-wrap text-[11px] font-bold leading-relaxed p-4 rounded-2xl border ${isDark ? 'bg-black/20 border-white/5 text-gray-300' : 'bg-gray-50 border-gray-200 text-slate-600'}`}>
-                                        {composeText({ description, hashtags, callToAction }, selectedProducts.length ? selectedProducts : filteredProducts.slice(0, 1), pl)}
+                                        {composeText({ description, hashtags, callToAction, promoPrice }, selectedProducts.length ? selectedProducts : filteredProducts.slice(0, 1), pl, overrides[pl])}
                                     </pre>
                                 </div>
                             ))}
@@ -516,6 +611,85 @@ const SectionTitle = ({ children, isDark }) => (
         <ChevronRight size={13} className="text-indigo-500" />{children}
     </h3>
 );
+
+/* ── GUIDE DE CONFIGURATION INTÉGRÉ À LA PAGE ── */
+const ENV_ROWS = [
+    { name: 'META_APP_ID', where: 'Meta for Developers → Mes applications → ton app → Paramètres de l\'application → ID de l\'application' },
+    { name: 'META_APP_SECRET', where: 'même page → Clé secrète de l\'application (révèle-la une fois)' },
+    { name: 'META_REDIRECT_URI', where: `${window.location.origin.startsWith('http') ? 'https://TON-BACKEND.onrender.com' : ''}/api/v1/social/oauth/meta/callback — à définir aussi dans Meta → Produits → Facebook Login → URI de redirection OAuth valides` },
+    { name: 'SOCIAL_TOKEN_SECRET', where: 'n\'importe quelle longue phrase secrète inventée par toi (chiffre les jetons sociaux)' },
+    { name: 'APP_PUBLIC_BASE_URL', where: 'l\'URL publique de ton backend Render, sans slash final' },
+];
+
+const SetupGuide = ({ isDark, accounts, open, onToggle }) => {
+    const anyMissing = (accounts || []).some(a => (a.missingConfig || []).length > 0);
+    return (
+        <div className={`rounded-3xl border overflow-hidden ${isDark ? 'bg-[#161926] border-white/5' : 'bg-white border-gray-100 shadow-sm'}`}>
+            <button onClick={onToggle}
+                className={`w-full flex items-center justify-between gap-3 p-5 text-left transition-all ${isDark ? 'hover:bg-white/5' : 'hover:bg-gray-50'}`}>
+                <span className="flex items-center gap-3">
+                    <span className="p-2 rounded-xl bg-amber-500/15 text-amber-500"><Info size={16} /></span>
+                    <span className={`text-xs font-black ${isDark ? 'text-white' : 'text-slate-800'}`}>
+                        Comment configurer les réseaux sociaux pour que la publication fonctionne
+                    </span>
+                </span>
+                <span className={`text-[10px] font-black uppercase tracking-wider px-3 py-1.5 rounded-xl border shrink-0 ${
+                    anyMissing
+                        ? 'bg-amber-500/10 text-amber-500 border-amber-500/30'
+                        : 'bg-emerald-500/10 text-emerald-500 border-emerald-500/30'}`}>
+                    {anyMissing ? 'Configuration requise' : 'Config OK'}
+                </span>
+            </button>
+
+            {open && (
+                <div className={`px-5 pb-6 space-y-4 text-[11px] leading-relaxed font-bold ${isDark ? 'text-gray-400' : 'text-slate-500'}`}>
+                    <div>
+                        <p className={`font-black mb-1 ${isDark ? 'text-white' : 'text-slate-800'}`}>Étape 1 — Créer l'application Meta</p>
+                        <p>Va sur <a href="https://developers.facebook.com/apps" target="_blank" rel="noopener noreferrer" className="text-indigo-500 hover:underline">developers.facebook.com/apps</a> → « Créer une application » → type <b>Business</b>. Récupère l'<b>ID</b> et la <b>clé secrète</b> dans Paramètres de l'application → Général.</p>
+                    </div>
+                    <div>
+                        <p className={`font-black mb-1 ${isDark ? 'text-white' : 'text-slate-800'}`}>Étape 2 — Ajouter les produits</p>
+                        <p>Dans ton app Meta : ajoute les produits <b>Facebook Login</b>, <b>Pages API</b> et <b>Instagram Platform</b> (publication de contenu). Ajoute les permissions <b>pages_manage_posts</b>, <b>pages_show_list</b>, <b>pages_read_engagement</b>, <b>instagram_content_publish</b>.</p>
+                    </div>
+                    <div>
+                        <p className={`font-black mb-1 ${isDark ? 'text-white' : 'text-slate-800'}`}>Étape 3 — Déclarer l'URL de redirection</p>
+                        <p>Dans <b>Facebook Login → Paramètres</b>, mets cette URI exacte dans « URI de redirection OAuth valides » : <code className="px-1.5 py-0.5 rounded bg-indigo-500/10 text-indigo-500">https://TON-BACKEND.onrender.com/api/v1/social/oauth/meta/callback</code>. Remplace TON-BACKEND par le nom réel de ton service Render.</p>
+                    </div>
+                    <div>
+                        <p className={`font-black mb-1 ${isDark ? 'text-white' : 'text-slate-800'}`}>Étape 4 — Instagram professionnel</p>
+                        <p>Ton compte Instagram doit être <b>professionnel</b> (Entreprise ou Créateur) et <b>lié à ta Page Facebook</b> (Paramètres Instagram → Compte → Page associée). Sans cela, la publication Instagram est refusée par Meta.</p>
+                    </div>
+                    <div>
+                        <p className={`font-black mb-1 ${isDark ? 'text-white' : 'text-slate-800'}`}>Étape 5 — Coller les clés dans Render</p>
+                        <p>Render → ton service backend → <b>Environment</b> → ajoute chaque variable ci-dessous → <b>Redéployer</b>.</p>
+                        <div className={`mt-2 rounded-2xl border overflow-hidden ${isDark ? 'border-white/5' : 'border-gray-200'}`}>
+                            <table className="w-full text-left text-[10px]">
+                                <thead className={isDark ? 'bg-white/5 text-gray-500' : 'bg-gray-50 text-slate-400'}>
+                                    <tr><th className="p-2.5">Variable Render</th><th className="p-2.5">Où la trouver / que mettre</th></tr>
+                                </thead>
+                                <tbody>
+                                    {ENV_ROWS.map(r => (
+                                        <tr key={r.name} className={`border-t ${isDark ? 'border-white/5' : 'border-gray-100'}`}>
+                                            <td className="p-2.5 font-mono text-indigo-500 align-top">{r.name}</td>
+                                            <td className="p-2.5 align-top">{r.where}</td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                    <div>
+                        <p className={`font-black mb-1 ${isDark ? 'text-white' : 'text-slate-800'}`}>Étape 6 — Connecter et publier</p>
+                        <p>Reviens ici → clique <b>Connecter le compte</b> sur Facebook/Instagram → autorise Meta avec ton compte administrateur de la Page → la Page et le compte Instagram apparaissent « Compte lié » → sélectionne produits, rédige, <b>PUBLIER MAINTENANT</b>.</p>
+                    </div>
+                    <p className="text-[10px] text-amber-500">
+                        TikTok : la publication automatique exige un audit TikTok (sinon les posts restent privés). Statut WhatsApp et Messenger : aucune API officielle de publication — utilise le bouton « Publication assistée ».
+                    </p>
+                </div>
+            )}
+        </div>
+    );
+};
 
 const Badge = ({ ok, children }) => (
     <span className={`inline-block px-2 py-1 rounded-lg text-[9px] font-black uppercase tracking-wider border ${

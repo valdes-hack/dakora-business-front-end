@@ -69,6 +69,26 @@ const AdminService = {
         return response.data;
     },
 
+    testSocialConnection: async (platform) => {
+        const response = await api.post(`/admin/social/test/${platform}`);
+        return response.data;
+    },
+
+    disconnectSocial: async (platform) => {
+        const response = await api.delete(`/admin/social/disconnect/${platform}`);
+        return response.data;
+    },
+
+    getPublicSettings: async () => {
+        const response = await api.get('/settings');
+        return response.data;
+    },
+
+    updateSettings: async (partialSettings) => {
+        const response = await api.put('/settings', partialSettings);
+        return response.data;
+    },
+
     deleteUser: async (id) => {
         const response = await api.delete(`/admin/users/${id}`);
         return response.data;

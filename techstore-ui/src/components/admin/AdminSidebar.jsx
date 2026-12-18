@@ -5,7 +5,7 @@ import {
     ChevronLeft, ChevronRight, X, Layers, Truck,
     PackagePlus, LogOut, Globe, Lock, Flame,
     LayoutGrid, Star, Clock, FileText, Info, Activity,
-    MoreHorizontal
+    MoreHorizontal, Share2
 } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useTheme } from '../../context/ThemeContext';
@@ -104,6 +104,7 @@ export const MENU_GROUPS = [
         label: 'Communication',
         items: [
             { icon: <Share2 size={20} />,  label: 'Publication auto', path: '/admin/auto-publish', roles: ['ADMIN'] },
+            { icon: <Star size={20} />,    label: 'Favoris & animations', path: '/admin/favorites', roles: ['ADMIN'] },
         ]
     },
     {

@@ -6,6 +6,8 @@ import {
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import ProductService from '../../services/product.service';
+import FavoriteService from '../../services/favorite.service';
+import FavoritesCarousel from '../../components/home/FavoritesCarousel';
 import { useAppContext } from '../../context/AppContext';
 import { getFullImageUrl } from '../../utils/imageUtils';
 import { getFastCache, setFastCache } from '../../utils/fastCache';
@@ -225,6 +227,17 @@ const Home = () => {
     // Hero slides
     const heroSlides = [];
 
+    // Produits favoris réels (section d'accueil) : aucun produit fictif
+    const [favoritesTop, setFavoritesTop] = useState([]);
+
+    useEffect(() => {
+        let cancelled = false;
+        FavoriteService.getTopFavorites(12)
+            .then(res => { if (!cancelled && res?.status === 'success') setFavoritesTop(res.data || []); })
+            .catch(() => { /* backend en sommeil : section simplement absente */ });
+        return () => { cancelled = true; };
+    }, []);
+
     if (settings?.heroVideoUrl) {
         heroSlides.push({
             type: 'video',
@@ -440,6 +453,35 @@ const Home = () => {
                     </div>
                 </motion.div>
             </section>
+
+            {/* ══════════════════════════════════════
+                ❤️  NOS PRODUITS FAVORIS (juste après la bannière)
+            ══════════════════════════════════════ */}
+            {favoritesTop.length > 0 && settings?.favoritesEnabled !== false && (
+                <section className="py-14 sm:py-16 px-5 sm:px-6 max-w-7xl mx-auto">
+                    <SectionHeader
+                        label="Favoris des clients"
+                        title={settings?.favoritesTitle || "Nos produits favoris"}
+                        subtitle="Les produits que nos clients plébiscitent, mis en scène en direct."
+                        linkTo="/profile"
+                        linkText="Mes favoris"
+                    />
+                    <FavoritesCarousel
+                        products={favoritesTop}
+                        config={{
+                            animationType: settings?.favoritesAnimationType,
+                            speedMs: settings?.favoritesSpeedMs,
+                            transitionMs: settings?.favoritesTransitionMs,
+                            centerSize: settings?.favoritesCenterSize,
+                            sideSize: settings?.favoritesSideSize,
+                            gap: settings?.favoritesGap,
+                            autoScroll: settings?.favoritesAutoScroll,
+                            direction: settings?.favoritesDirection,
+                            visibleCount: settings?.favoritesVisibleCount,
+                        }}
+                    />
+                </section>
+            )}
 
             {/* ══════════════════════════════════════
                 ✨  BARRE DYNAMIQUE DES RAYONS (BOXICONS & EMOJIS)

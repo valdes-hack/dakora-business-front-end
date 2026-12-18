@@ -1,12 +1,13 @@
 ﻿import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { 
-    ChevronLeft, ShoppingBag, Star, ShieldCheck, 
-    Truck, RotateCcw, Cpu, MessageCircle, Minus, Plus, Check, Loader2, AlertCircle
+import {
+    ChevronLeft, ShoppingBag, Star, ShieldCheck,
+    Truck, RotateCcw, Cpu, MessageCircle, Minus, Plus, Check, Loader2, AlertCircle, Heart
 } from 'lucide-react';
 import ProductService from '../../services/product.service';
 import { useCart } from '../../context/CartContext';
+import { useFavorites } from '../../hooks/useFavorites';
 import { useTheme } from '../../context/ThemeContext';
 import { useToast } from '../../context/ToastContext';
 import Button from '../../components/common/Button';
@@ -19,6 +20,7 @@ const ProductDetail = () => {
     const { slug } = useParams();
     const navigate = useNavigate();
     const { addToCart, cart } = useCart();
+    const { isFavorite, toggleFavorite } = useFavorites();
     const cartItems = Array.isArray(cart) ? cart : (cart?.items || []);
     const { theme } = useTheme();
     const { notifySuccess, notifyError } = useToast();
@@ -95,6 +97,7 @@ const ProductDetail = () => {
         if (match) setCurrentVariant(match);
     };
 
+    const isFav = !!product && isFavorite(product.id);
     const unitPrice = currentVariant ? currentVariant.price : (product?.discountPrice || product?.basePrice || 0);
     const totalPrice = unitPrice * quantity;
 
@@ -209,7 +212,21 @@ const ProductDetail = () => {
                                     <Star size={14} fill="currentColor" /> <span>{Number(product.ratingAvg || 5).toFixed(1)}</span>
                                 </div>
                             </div>
-                            <h1 className="text-4xl md:text-6xl font-black tracking-tighter mt-2 mb-4 leading-none">{product.name}</h1>
+                            <div className="flex items-start justify-between gap-4 mt-2 mb-4">
+                                <h1 className="text-4xl md:text-6xl font-black tracking-tighter leading-none">{product.name}</h1>
+                                <button
+                                    type="button"
+                                    onClick={() => toggleFavorite(product, product.name)}
+                                    title={isFav ? 'Retirer de mes favoris' : 'Ajouter à mes favoris'}
+                                    className={`shrink-0 p-3 rounded-2xl border transition-all active:scale-90 ${
+                                        isFav
+                                            ? 'border-red-500/40 bg-red-500/10'
+                                            : isDark ? 'border-white/10 bg-white/5 hover:bg-white/10' : 'border-slate-200 bg-white hover:bg-slate-50'
+                                    }`}
+                                >
+                                    <Heart size={22} className={isFav ? 'fill-red-500 text-red-500 animate-pulse' : 'text-slate-400'} />
+                                </button>
+                            </div>
                             
                             <p className={`text-sm font-bold mt-4 leading-relaxed ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                                 {product.description || "Équipement agricole robuste et performant, conçu pour optimiser votre productivité sur le terrain."}

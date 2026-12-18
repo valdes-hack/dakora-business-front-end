@@ -99,6 +99,7 @@ const Visitors         = lazy(() => import('../pages/admin/Visitors'));
 const Reviews          = lazy(() => import('../pages/admin/Reviews'));
 const ShippingZonesAdmin = lazy(() => import('../pages/admin/ShippingZones'));
 const AutoPublish     = lazy(() => import('../pages/admin/AutoPublish'));
+const FavoritesAdmin  = lazy(() => import('../pages/admin/FavoritesAdmin'));
 
 const AppRouter = () => {
     return (
@@ -152,6 +153,7 @@ const AppRouter = () => {
                 <Route path="reviews" element={<Reviews />} />
                 <Route path="shipping-zones" element={<ShippingZonesAdmin />} />
                 <Route path="auto-publish" element={<AutoPublish />} />
+                <Route path="favorites" element={<FavoritesAdmin />} />
             </Route>
 
             {/* 3b. PAGES D'INFORMATION (liens du pied de page) */}
