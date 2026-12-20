@@ -6,6 +6,8 @@ import {
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import ProductService from '../../services/product.service';
+import FavoriteService from '../../services/favorite.service';
+import FavoritesCarousel from '../../components/home/FavoritesCarousel';
 import { useAppContext } from '../../context/AppContext';
 import { getFullImageUrl } from '../../utils/imageUtils';
 import { getFastCache, setFastCache } from '../../utils/fastCache';
@@ -225,6 +227,31 @@ const Home = () => {
     // Hero slides
     const heroSlides = [];
 
+    // Produits vitrine (section d'accueil)
+    // Priorité : featuredProductIds choisis par l'admin dans Favoris & animations.
+    // Fallback : top favoris clients si aucun ID vitrine n'est configuré.
+    const [favoritesTop, setFavoritesTop] = useState([]);
+
+    useEffect(() => {
+        let cancelled = false;
+        const featuredIds = Array.isArray(settings?.featuredProductIds) ? settings.featuredProductIds : [];
+        if (featuredIds.length > 0 && allProducts.length > 0) {
+            // Ordonner selon l'ordre choisi par l'admin
+            const ordered = featuredIds
+                .map(id => allProducts.find(p => String(p.id) === String(id)))
+                .filter(Boolean);
+            if (!cancelled) setFavoritesTop(ordered);
+        } else if (featuredIds.length > 0) {
+            // allProducts pas encore chargé : on attend (useEffect se relance quand allProducts change)
+        } else {
+            // Pas de vitrine configurée : top favoris clients
+            FavoriteService.getTopFavorites(12)
+                .then(res => { if (!cancelled && res?.status === 'success') setFavoritesTop(res.data || []); })
+                .catch(() => { /* backend en sommeil : section absente */ });
+        }
+        return () => { cancelled = true; };
+    }, [settings?.featuredProductIds, allProducts]);
+
     if (settings?.heroVideoUrl) {
         heroSlides.push({
             type: 'video',
@@ -440,6 +467,37 @@ const Home = () => {
                     </div>
                 </motion.div>
             </section>
+
+            {/* ══════════════════════════════════════
+                ❤️  PRODUITS VITRINE / NOS PRODUITS FAVORIS (juste après la bannière)
+            ══════════════════════════════════════ */}
+            {favoritesTop.length > 0 && settings?.favoritesEnabled !== false && (
+                <section className="py-14 sm:py-16 px-5 sm:px-6 max-w-7xl mx-auto">
+                    <SectionHeader
+                        label={Array.isArray(settings?.featuredProductIds) && settings.featuredProductIds.length > 0 ? "Sélection de l'admin" : "Favoris des clients"}
+                        title={settings?.favoritesTitle || "Nos produits favoris"}
+                        subtitle={Array.isArray(settings?.featuredProductIds) && settings.featuredProductIds.length > 0
+                            ? "Les produits mis en avant par notre équipe."
+                            : "Les produits que nos clients plébiscitent, mis en scène en direct."}
+                        linkTo="/catalog"
+                        linkText="Voir la boutique"
+                    />
+                    <FavoritesCarousel
+                        products={favoritesTop}
+                        config={{
+                            animationType: settings?.favoritesAnimationType,
+                            speedMs: settings?.favoritesSpeedMs,
+                            transitionMs: settings?.favoritesTransitionMs,
+                            centerSize: settings?.favoritesCenterSize,
+                            sideSize: settings?.favoritesSideSize,
+                            gap: settings?.favoritesGap,
+                            autoScroll: settings?.favoritesAutoScroll,
+                            direction: settings?.favoritesDirection,
+                            visibleCount: settings?.favoritesVisibleCount,
+                        }}
+                    />
+                </section>
+            )}
 
             {/* ══════════════════════════════════════
                 ✨  BARRE DYNAMIQUE DES RAYONS (BOXICONS & EMOJIS)

@@ -84,3 +84,19 @@
     display: none;
   }
 }
+
+/* ── Animations de la section « Nos produits favoris » (accueil) ── */
+@keyframes fav-pop {
+  from { opacity: 0; transform: translateY(14px) scale(0.97); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+.fav-pop { animation: fav-pop 0.5s ease-out both; }
+
+@keyframes fav-marquee {
+  from { transform: translateX(0); }
+  to   { transform: translateX(-50%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fav-pop { animation: none; }
+}

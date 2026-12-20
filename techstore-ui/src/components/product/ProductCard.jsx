@@ -2,12 +2,14 @@ import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { Star, Plus, ShieldCheck, Heart, Zap, Check, ShoppingBag, Eye } from 'lucide-react';
 import { useCart } from '../../context/CartContext';
+import { useFavorites } from '../../hooks/useFavorites';
 import { getFullImageUrl } from '../../utils/imageUtils';
 
 const ProductCard = ({ product, viewMode = 'grid', imageFit: propImageFit }) => {
     const { addToCart } = useCart();
+    const { isFavorite, toggleFavorite } = useFavorites();
     const [added, setAdded] = useState(false);
-    const [wished, setWished] = useState(false);
+    const wished = isFavorite(product.id);
 
     // ── 3 Options d'affichage d'image : 'cover' (couvre tout), 'contain' (ajusté), 'cinematic' (vitrine) ──
     const [imageFit, setImageFit] = useState(() => {
@@ -95,7 +97,7 @@ const ProductCard = ({ product, viewMode = 'grid', imageFit: propImageFit }) => 
     const handleWish = (e) => {
         e.preventDefault();
         e.stopPropagation();
-        setWished(w => !w);
+        toggleFavorite(product, product.name);
     };
 
     // ═════════════════════════════════════════════════════════

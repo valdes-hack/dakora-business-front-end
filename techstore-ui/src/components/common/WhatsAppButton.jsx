@@ -26,7 +26,7 @@ const WhatsAppButton = ({ contextMessage }) => {
             aria-label="Besoin d'aide ? Contactez-nous sur WhatsApp"
             onMouseEnter={() => setHovered(true)}
             onMouseLeave={() => setHovered(false)}
-            className="fixed bottom-24 right-6 z-[90] flex items-center gap-3 transition-all duration-300 select-none"
+            className="fixed bottom-24 right-6 z-[90] flex items-center gap-3 transition-all duration-300 select-none md:bottom-6"
             style={{ transform: hovered ? 'scale(1.08)' : 'scale(1)' }}
         >
             {/* Tooltip label — visible desktop au hover */}
