@@ -327,7 +327,7 @@ const Home = () => {
             try {
                 if (allProducts.length === 0) setLoading(true);
                 const [prods, cats] = await Promise.allSettled([
-                    ProductService.getAll(0, 24),
+                    ProductService.getAll(0, 250),
                     ProductService.getCategories()
                 ]);
 

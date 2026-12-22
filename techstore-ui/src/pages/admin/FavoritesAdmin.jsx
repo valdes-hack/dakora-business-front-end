@@ -74,7 +74,7 @@ const FavoritesAdmin = () => {
                 Object.keys(DEFAULTS).forEach(k => { if (s[k] !== undefined && s[k] !== null) merged[k] = s[k]; });
                 setSaved(merged);
                 setDraft(merged);
-                const ids = Array.isArray(s.featuredProductIds) ? s.featuredProductIds : [];
+                const ids = Array.isArray(s.featuredProductIds) ? s.featuredProductIds.map(String) : [];
                 setVitrine(ids);
                 setSavedVitrine(ids);
             }
@@ -117,11 +117,13 @@ const FavoritesAdmin = () => {
         });
     }, [allProducts, searchVitrine, catFilter]);
 
-    const toggleVitrine = (id) =>
-        setVitrine(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]);
+    const toggleVitrine = (id) => {
+        const key = String(id);
+        setVitrine(prev => prev.includes(key) ? prev.filter(x => x !== key) : [...prev, key]);
+    };
 
     const selectAllFiltered = () => {
-        const ids = filteredProducts.map(p => p.id);
+        const ids = filteredProducts.map(p => String(p.id));
         const allIn = ids.every(id => vitrine.includes(id));
         setVitrine(allIn ? vitrine.filter(id => !ids.includes(id)) : Array.from(new Set([...vitrine, ...ids])));
     };
@@ -129,9 +131,10 @@ const FavoritesAdmin = () => {
     const saveVitrine = async () => {
         setSavingVitrine(true);
         try {
-            await AdminService.updateSettings({ featuredProductIds: vitrine });
-            setSavedVitrine([...vitrine]);
-            notifyAction('update', `${vitrine.length} produit(s) vitrine`, 'Vitrine mise à jour');
+            const payloadIds = vitrine.map(String);
+            await AdminService.updateSettings({ featuredProductIds: payloadIds });
+            setSavedVitrine([...payloadIds]);
+            notifyAction('update', `${payloadIds.length} produit(s) vitrine`, 'Vitrine mise à jour');
         } catch (e) {
             notifyError(e.response?.data?.message || 'Sauvegarde impossible.', 'Vitrine');
         } finally {
@@ -141,7 +144,7 @@ const FavoritesAdmin = () => {
 
     // ── Produits vitrine réels pour l'aperçu ──
     const vitrineProducts = useMemo(
-        () => allProducts.filter(p => vitrine.includes(p.id)),
+        () => allProducts.filter(p => vitrine.includes(String(p.id))),
         [allProducts, vitrine]
     );
 
@@ -260,7 +263,7 @@ const FavoritesAdmin = () => {
                 {/* Grille produits */}
                 <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-3 max-h-[420px] overflow-y-auto pr-1 custom-scrollbar">
                     {filteredProducts.map(p => {
-                        const active = vitrine.includes(p.id);
+                        const active = vitrine.includes(String(p.id));
                         const img = p.images && p.images.length ? p.images[0]?.url : null;
                         return (
                             <button key={p.id} type="button" onClick={() => toggleVitrine(p.id)}

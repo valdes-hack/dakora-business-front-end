@@ -6,6 +6,7 @@ import { ToastProvider } from './context/ToastContext';
 import AppRouter from './routes/AppRouter';
 import Navbar from './components/layout/Navbar';
 import Footer from './components/layout/Footer';
+import BottomNav from './components/layout/BottomNav';
 import CartDrawer from './components/cart/CartDrawer';
 import TopProgressBar from './components/common/TopProgressBar';
 import { ThemeProvider } from './context/ThemeContext';
@@ -32,10 +33,11 @@ const AppContent = () => {
       {!isAdminRoute && <CartDrawer />} 
       {/* Bouton WhatsApp flottant sur toutes les pages client */}
       {!isAdminRoute && <WhatsAppButton />}
-      <main className={`flex-grow ${isAdminRoute ? '' : 'pt-24 md:pt-32'}`}>
+      <main className={`flex-grow ${isAdminRoute ? '' : 'pt-24 md:pt-32 pb-24 md:pb-0'}`}>
           <AppRouter />
       </main>
       {!isAdminRoute && <Footer />}
+      {!isAdminRoute && <BottomNav />}
     </div>
   );
 };
