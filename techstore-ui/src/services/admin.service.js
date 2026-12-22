@@ -49,6 +49,11 @@ const AdminService = {
         return response.data;
     },
 
+    configureSocialAccount: async (platform, identifier) => {
+        const response = await api.post(`/admin/social/configure/${platform}`, { identifier });
+        return response.data;
+    },
+
     getSocialAuthorizeUrl: async (platform) => {
         const response = await api.get(`/admin/social/authorize/${platform}`);
         return response.data;

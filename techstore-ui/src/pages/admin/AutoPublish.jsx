@@ -2,10 +2,11 @@ import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useTheme } from '../../context/ThemeContext';
 import { useToast } from '../../context/ToastContext';
 import AdminService from '../../services/admin.service';
+import { getFullImageUrl } from '../../utils/imageUtils';
 import {
     RefreshCw, Search, ChevronRight, Send, Eye, X, ExternalLink,
     RotateCw, CheckCircle2, AlertTriangle, Info, Package, Hash, Megaphone,
-    ArrowLeft, ArrowRight
+    ArrowLeft, ArrowRight, Save
 } from 'lucide-react';
 
 /* ── Icônes de marque ───────────────────────────────────────────── */
@@ -40,7 +41,7 @@ const PRICE = (p) => {
     return v != null ? `${Number(v).toLocaleString('fr-FR')} F` : 'prix sur demande';
 };
 
-const composeText = ({ description, hashtags, callToAction, promoPrice }, products, platform, override) => {
+const composeText = ({ description, hashtags, callToAction, promoPrice, productLink }, products, platform, override) => {
     if (override && override.trim()) return override;
     let txt = (description || '').trim();
     const priceLabel = promoPrice && promoPrice.trim() ? promoPrice : null;
@@ -51,6 +52,7 @@ const composeText = ({ description, hashtags, callToAction, promoPrice }, produc
     });
     txt += lines.length ? `\n\n${lines.join('\n')}` : '';
     if (priceLabel) txt += `\nOffre spéciale : ${priceLabel}`;
+    if (productLink && productLink.trim()) txt += `\nLien : ${productLink.trim()}`;
     if (callToAction) txt += `\n\n${callToAction}`;
     if (hashtags) txt += `\n\n${hashtags}`;
     if (platform === 'INSTAGRAM' && txt.length > 2000) return txt.slice(0, 1997) + '...';
@@ -110,8 +112,10 @@ const AutoPublish = () => {
 
     // Étape 0 : réseaux sélectionnés
     const [selectedPlatforms, setSelectedPlatforms] = useState([]);
-    // Guide de config ouvert pour quelle plateforme
+    // Configuration simple ouverte pour quelle plateforme + valeurs saisies
     const [openGuideFor, setOpenGuideFor] = useState(null);
+    const [configInputs, setConfigInputs] = useState({});
+    const [savingConfig, setSavingConfig] = useState(null);
 
     // Étape 1 : produits
     const [selectedIds, setSelectedIds] = useState([]);
@@ -138,7 +142,17 @@ const AutoPublish = () => {
                 AdminService.getSocialAccounts(),
                 AdminService.getAdminProducts(),
             ]);
-            if (accRes?.status === 'success') setAccounts(accRes.data || []);
+            if (accRes?.status === 'success') {
+                const list = accRes.data || [];
+                setAccounts(list);
+                setConfigInputs(prev => {
+                    const next = { ...prev };
+                    list.forEach(a => {
+                        if (a.accountName && !next[a.platform]) next[a.platform] = a.accountName;
+                    });
+                    return next;
+                });
+            }
             const raw = prodRes?.data;
             setProducts(Array.isArray(raw) ? raw : (raw?.content || []));
         } catch (e) {
@@ -229,12 +243,52 @@ const AutoPublish = () => {
         }
     };
 
+    const saveSimpleConfig = async (platform) => {
+        const value = (configInputs[platform] || '').trim();
+        if (!value) {
+            notifyError(
+                platform === 'WHATSAPP_STATUS'
+                    ? 'Saisis le numéro WhatsApp associé au compte.'
+                    : 'Saisis ton numéro, email ou nom d’utilisateur.',
+                'Configuration'
+            );
+            return;
+        }
+        setSavingConfig(platform);
+        try {
+            const res = await AdminService.configureSocialAccount(platform, value);
+            if (res?.status === 'success') {
+                notifyAction('update', platform, res.data?.statusMessage || 'Compte configuré');
+                setOpenGuideFor(null);
+                await loadAll();
+            }
+        } catch (e) {
+            notifyError(e.response?.data?.message || 'Impossible d’enregistrer la configuration.', 'Configuration');
+        } finally {
+            setSavingConfig(null);
+        }
+    };
+
     const copyAssisted = async (platform) => {
-        const txt = composeText({ description, hashtags, callToAction, promoPrice }, selectedProducts, platform === 'WHATSAPP_STATUS' ? 'FACEBOOK' : platform, overrides[platform]);
+        const txt = composeText({ description, hashtags, callToAction, promoPrice, productLink }, selectedProducts, platform === 'WHATSAPP_STATUS' ? 'FACEBOOK' : platform, overrides[platform]);
         try { await navigator.clipboard.writeText(txt); } catch { /* clipboard indisponible */ }
-        if (platform === 'WHATSAPP_STATUS') window.open('https://web.whatsapp.com/', '_blank', 'noopener');
-        if (platform === 'TIKTOK') window.open('https://www.tiktok.com/upload', '_blank', 'noopener');
-        if (platform === 'MESSENGER') window.open('https://www.messenger.com/', '_blank', 'noopener');
+        notifyAction('update', platform, 'Texte copié dans le presse-papier');
+        if (platform === 'WHATSAPP_STATUS') {
+            const waAcc = accounts.find(a => a.platform === 'WHATSAPP_STATUS');
+            const digits = (waAcc?.accountName || '').replace(/[^0-9]/g, '');
+            const waUrl = digits.length >= 6
+                ? `https://wa.me/${digits}?text=${encodeURIComponent(txt)}`
+                : `https://wa.me/?text=${encodeURIComponent(txt)}`;
+            window.open(waUrl, '_blank', 'noopener');
+        } else if (platform === 'TIKTOK') {
+            window.open('https://www.tiktok.com/upload', '_blank', 'noopener');
+        } else if (platform === 'MESSENGER') {
+            window.open('https://www.messenger.com/', '_blank', 'noopener');
+        } else if (platform === 'INSTAGRAM') {
+            window.open('https://www.instagram.com/', '_blank', 'noopener');
+        } else if (platform === 'FACEBOOK') {
+            window.open('https://www.facebook.com/', '_blank', 'noopener');
+        }
     };
 
     const publishNow = async () => {
@@ -272,10 +326,10 @@ const AutoPublish = () => {
         }
     };
 
-    // Vérifie si toutes les plateformes sélectionnées sont configurées
+    // Vérifie si toutes les plateformes sélectionnées sont configurées (compte lié ou identifiant/numéro saisi)
     const allConfigured = selectedPlatforms.length > 0 && selectedPlatforms.every(pl => {
         const acc = accounts.find(a => a.platform === pl);
-        return acc && (acc.connected || ['WHATSAPP_STATUS', 'MESSENGER'].includes(pl));
+        return Boolean(acc && acc.connected);
     });
 
     // Réinitialise le stepper et revient à l'étape 0 (retour à la liste des réseaux)
@@ -324,9 +378,10 @@ const AutoPublish = () => {
                     <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
                         {accounts.map(a => {
                             const active = selectedPlatforms.includes(a.platform);
-                            const connectable = ['FACEBOOK', 'INSTAGRAM', 'TIKTOK'].includes(a.platform);
-                            const isConfigured = a.connected || ['WHATSAPP_STATUS', 'MESSENGER'].includes(a.platform);
+                            const connectable = ['FACEBOOK', 'INSTAGRAM'].includes(a.platform);
+                            const isConfigured = Boolean(a.connected);
                             const guideOpen = openGuideFor === a.platform;
+                            const isWhatsApp = a.platform === 'WHATSAPP_STATUS';
 
                             return (
                                 <div key={a.platform} className="flex flex-col gap-2">
@@ -348,20 +403,22 @@ const AutoPublish = () => {
 
                                         <div className="space-y-1.5 mb-3">
                                             <Badge ok={a.connected}>
-                                                {a.connected ? `Lié : ${a.accountName || 'compte connecté'}` : connectable ? 'Non connecté' : 'Sans connexion'}
+                                                {a.connected ? `Lié : ${a.accountName || 'configuré'}` : 'Non configuré'}
                                             </Badge>
                                             <Badge ok={a.autoPublish}>
-                                                {a.autoPublish ? 'Publication auto' : 'Assistée seulement'}
+                                                {a.autoPublish ? 'Publication auto (API)' : isWhatsApp ? 'Statut / Partage WhatsApp' : 'Publication assistée'}
                                             </Badge>
                                         </div>
 
-                                        <p className={`text-[10px] leading-relaxed mb-3 ${isDark ? 'text-gray-500' : 'text-slate-400'}`}>{a.capability}</p>
+                                        <p className={`text-[10px] leading-relaxed mb-3 ${isDark ? 'text-gray-500' : 'text-slate-400'}`}>
+                                            {isWhatsApp
+                                                ? 'Configure uniquement le numéro associé à ton compte WhatsApp pour partager et mettre en statut.'
+                                                : 'Configure simplement avec ton numéro, ton email ou ton nom d’utilisateur.'}
+                                        </p>
 
-                                        {/* Alerte config manquante */}
-                                        {!isConfigured && (a.missingConfig || []).length > 0 && (
-                                            <p className="mb-2 text-[10px] font-bold text-amber-500 flex items-start gap-1.5">
-                                                <Info size={11} className="shrink-0 mt-0.5" />
-                                                Render : {a.missingConfig.join(', ')}
+                                        {a.statusMessage && (
+                                            <p className="mb-2 text-[10px] font-bold text-indigo-400 leading-snug">
+                                                {a.statusMessage}
                                             </p>
                                         )}
 
@@ -371,18 +428,18 @@ const AutoPublish = () => {
                                                 className={`py-2 rounded-xl text-[9px] font-black uppercase tracking-wider border transition-all ${
                                                     guideOpen ? 'bg-indigo-600 text-white border-indigo-600' : 'border-indigo-500/40 text-indigo-500 hover:bg-indigo-600 hover:text-white'
                                                 }`}>
-                                                {guideOpen ? 'Fermer le guide' : 'Configurer'}
+                                                {guideOpen ? 'Fermer' : 'Configurer'}
                                             </button>
-                                            {connectable && (
-                                                <button onClick={(e) => { e.stopPropagation(); connect(a.platform); }}
-                                                    className="py-2 rounded-xl text-[9px] font-black uppercase tracking-wider bg-indigo-600 text-white hover:bg-indigo-500 transition-all">
-                                                    {a.connected ? 'Reconnecter' : 'Connecter'}
-                                                </button>
-                                            )}
                                             <button onClick={(e) => { e.stopPropagation(); testPlatform(a.platform); }}
                                                 className="py-2 rounded-xl text-[9px] font-black uppercase tracking-wider border border-emerald-500/40 text-emerald-500 hover:bg-emerald-500 hover:text-white transition-all">
                                                 Tester
                                             </button>
+                                            {connectable && a.configReady && (a.missingConfig || []).length === 0 && (
+                                                <button onClick={(e) => { e.stopPropagation(); connect(a.platform); }}
+                                                    className="py-2 rounded-xl text-[9px] font-black uppercase tracking-wider bg-indigo-600 text-white hover:bg-indigo-500 transition-all">
+                                                    OAuth Meta
+                                                </button>
+                                            )}
                                             <button onClick={(e) => { e.stopPropagation(); disconnectPlatform(a.platform); }}
                                                 disabled={!a.connected}
                                                 className="py-2 rounded-xl text-[9px] font-black uppercase tracking-wider border border-red-500/40 text-red-500 hover:bg-red-500 hover:text-white disabled:opacity-30 transition-all">
@@ -391,23 +448,59 @@ const AutoPublish = () => {
                                         </div>
                                     </div>
 
-                                    {/* Guide de configuration : s'affiche sous la carte si non configuré ET guide ouvert */}
+                                    {/* Panneau de configuration simple (numéro / email / nom d'utilisateur) */}
                                     {guideOpen && (
-                                        <PlatformGuide platform={a.platform} isDark={isDark} />
+                                        <div onClick={(e) => e.stopPropagation()}
+                                            className={`rounded-3xl border-2 border-dashed p-4 space-y-3 ${isDark ? 'border-indigo-500/30 bg-[#111421]' : 'border-indigo-300 bg-indigo-50/70'}`}
+                                            style={{ animation: 'fav-pop 0.25s ease-out both' }}>
+                                            <div className="flex items-center gap-2">
+                                                {PLATFORM_ICONS[a.platform]}
+                                                <span className={`text-xs font-black ${isDark ? 'text-white' : 'text-slate-800'}`}>
+                                                    Configurer {a.label}
+                                                </span>
+                                            </div>
+                                            <div>
+                                                <label className={`block text-[10px] font-black uppercase tracking-wider mb-1.5 ${isDark ? 'text-gray-400' : 'text-slate-600'}`}>
+                                                    {isWhatsApp ? 'Numéro WhatsApp associé' : 'Numéro, email ou nom d’utilisateur'}
+                                                </label>
+                                                <input
+                                                    type={isWhatsApp ? 'tel' : 'text'}
+                                                    value={configInputs[a.platform] || ''}
+                                                    onChange={(e) => setConfigInputs(prev => ({ ...prev, [a.platform]: e.target.value }))}
+                                                    placeholder={isWhatsApp ? 'ex : +237 686 66 92 22' : 'ex : @dakorabusiness, email@..., +237...'}
+                                                    className={`w-full px-3.5 py-2.5 rounded-xl text-xs font-bold border outline-none ${
+                                                        isDark ? 'bg-black/30 border-white/10 text-white placeholder:text-gray-500' : 'bg-white border-gray-200 text-slate-800'
+                                                    }`}
+                                                />
+                                            </div>
+                                            <div className="flex gap-2">
+                                                <button
+                                                    type="button"
+                                                    disabled={savingConfig === a.platform}
+                                                    onClick={() => saveSimpleConfig(a.platform)}
+                                                    className="flex-1 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-[10px] font-black uppercase tracking-wider flex items-center justify-center gap-1.5"
+                                                >
+                                                    <Save size={12} />
+                                                    {savingConfig === a.platform ? 'Enregistrement...' : 'Enregistrer'}
+                                                </button>
+                                            </div>
+                                        </div>
                                     )}
 
-                                    {/* Si non configuré et sélectionné : indication de configuration automatique */}
+                                    {/* Si non configuré et sélectionné : invite directe */}
                                     {active && !isConfigured && !guideOpen && (
                                         <div className={`px-4 py-3 rounded-2xl border-2 border-dashed flex items-start gap-3 ${isDark ? 'border-amber-500/30 bg-amber-500/5' : 'border-amber-300 bg-amber-50'}`}>
                                             <Info size={15} className="text-amber-500 shrink-0 mt-0.5" />
                                             <div>
-                                                <p className="text-xs font-black text-amber-500 mb-1">Configuration requise</p>
+                                                <p className="text-xs font-black text-amber-500 mb-1">Identifiant requis</p>
                                                 <p className={`text-[10px] font-bold leading-relaxed ${isDark ? 'text-gray-400' : 'text-slate-500'}`}>
-                                                    Ce réseau n'est pas encore connecté. Clique <b>Configurer</b> ci-dessus pour suivre les étapes, puis connecte ton compte.
+                                                    {isWhatsApp
+                                                        ? 'Saisis le numéro WhatsApp associé à ton compte pour continuer.'
+                                                        : 'Saisis ton numéro, email ou nom d’utilisateur pour ce réseau.'}
                                                 </p>
                                                 <button onClick={(e) => { e.stopPropagation(); setOpenGuideFor(a.platform); }}
                                                     className="mt-2 px-3 py-1.5 rounded-xl text-[9px] font-black uppercase tracking-wider bg-amber-500 text-white hover:bg-amber-400 transition-all">
-                                                    Voir les étapes de configuration
+                                                    Configurer maintenant
                                                 </button>
                                             </div>
                                         </div>
@@ -463,7 +556,8 @@ const AutoPublish = () => {
                     <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3">
                         {filteredProducts.map(p => {
                             const active = selectedIds.includes(p.id);
-                            const img = p.images && p.images.length ? p.images[0]?.url : null;
+                            const rawImg = p.images && p.images.length ? p.images[0]?.url : null;
+                            const img = rawImg ? getFullImageUrl(rawImg) : null;
                             return (
                                 <div key={p.id} onClick={() => toggleProduct(p.id)}
                                     className={`p-3 rounded-2xl border-2 cursor-pointer transition-all ${
@@ -556,11 +650,11 @@ const AutoPublish = () => {
                                         {PLATFORM_ICONS[pl]}
                                         <span className={`text-xs font-black ${isDark ? 'text-white' : 'text-slate-800'}`}>{accounts.find(a => a.platform === pl)?.label || pl}</span>
                                         <span className="ml-auto text-[9px] font-black text-indigo-500 uppercase">
-                                            {composeText({ description, hashtags, callToAction, promoPrice }, selectedProducts, pl, overrides[pl]).length} car.
+                                            {composeText({ description, hashtags, callToAction, promoPrice, productLink }, selectedProducts, pl, overrides[pl]).length} car.
                                         </span>
                                     </div>
                                     <pre className={`whitespace-pre-wrap text-[11px] font-bold leading-relaxed max-h-36 overflow-y-auto custom-scrollbar ${isDark ? 'text-gray-300' : 'text-slate-600'}`}>
-                                        {composeText({ description, hashtags, callToAction, promoPrice }, selectedProducts, pl, overrides[pl])}
+                                        {composeText({ description, hashtags, callToAction, promoPrice, productLink }, selectedProducts, pl, overrides[pl])}
                                     </pre>
                                 </div>
                             ))}
@@ -606,7 +700,8 @@ const AutoPublish = () => {
                             <p className={`text-[10px] font-black uppercase tracking-widest mb-2 ${isDark ? 'text-gray-500' : 'text-slate-400'}`}>{selectedIds.length} produit(s)</p>
                             <div className="flex flex-wrap gap-2">
                                 {selectedProducts.slice(0, 6).map(p => {
-                                    const img = p.images && p.images.length ? p.images[0]?.url : null;
+                                    const rawImg = p.images && p.images.length ? p.images[0]?.url : null;
+                                    const img = rawImg ? getFullImageUrl(rawImg) : null;
                                     return (
                                         <div key={p.id} className="flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-bold"
                                             style={{ background: isDark ? 'rgba(255,255,255,0.03)' : '#f8fafc' }}>
@@ -631,17 +726,20 @@ const AutoPublish = () => {
                         {publishing ? 'Publication en cours...' : 'PUBLIER MAINTENANT'}
                     </button>
 
-                    {/* Publication assistée pour les plateformes qui l'exigent */}
-                    {selectedPlatforms.some(pl => ['WHATSAPP_STATUS', 'MESSENGER', 'TIKTOK'].includes(pl)) && (
+                    {/* Publication assistée / partage rapide pour les réseaux configurés sans OAuth */}
+                    {selectedPlatforms.some(pl => !accounts.find(a => a.platform === pl)?.autoPublish) && (
                         <div className={`p-4 rounded-2xl border ${isDark ? 'border-amber-500/20 bg-amber-500/5' : 'border-amber-200 bg-amber-50'}`}>
-                            <p className="text-xs font-black text-amber-500 mb-3">Publications assistées (sans API officielle)</p>
+                            <p className="text-xs font-black text-amber-500 mb-3">Partage / publication rapide (texte copié automatiquement)</p>
                             <div className="flex flex-wrap gap-2">
-                                {selectedPlatforms.filter(pl => ['WHATSAPP_STATUS', 'MESSENGER', 'TIKTOK'].includes(pl)).map(pl => (
-                                    <button key={pl} onClick={() => copyAssisted(pl)}
-                                        className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-[10px] font-black uppercase bg-amber-500/10 text-amber-500 border border-amber-500/30 hover:bg-amber-500 hover:text-white transition-all">
-                                        {PLATFORM_ICONS[pl]} Copier & ouvrir {accounts.find(a => a.platform === pl)?.label || pl}
-                                    </button>
-                                ))}
+                                {selectedPlatforms.filter(pl => !accounts.find(a => a.platform === pl)?.autoPublish).map(pl => {
+                                    const acc = accounts.find(a => a.platform === pl);
+                                    return (
+                                        <button key={pl} onClick={() => copyAssisted(pl)}
+                                            className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-[10px] font-black uppercase bg-amber-500/10 text-amber-500 border border-amber-500/30 hover:bg-amber-500 hover:text-white transition-all">
+                                            {PLATFORM_ICONS[pl]} Copier & ouvrir {acc?.label || pl}{acc?.accountName ? ` (${acc.accountName})` : ''}
+                                        </button>
+                                    );
+                                })}
                             </div>
                         </div>
                     )}
@@ -774,7 +872,7 @@ const AutoPublish = () => {
                                     <div className="flex items-center gap-2 mb-2">{PLATFORM_ICONS[pl]}
                                         <span className="text-xs font-black">{accounts.find(a => a.platform === pl)?.label || pl}</span></div>
                                     <pre className={`whitespace-pre-wrap text-[11px] font-bold leading-relaxed p-4 rounded-2xl border ${isDark ? 'bg-black/20 border-white/5 text-gray-300' : 'bg-gray-50 border-gray-200 text-slate-600'}`}>
-                                        {composeText({ description, hashtags, callToAction, promoPrice }, selectedProducts, pl, overrides[pl])}
+                                        {composeText({ description, hashtags, callToAction, promoPrice, productLink }, selectedProducts, pl, overrides[pl])}
                                     </pre>
                                 </div>
                             ))}
