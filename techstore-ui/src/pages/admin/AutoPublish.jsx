@@ -272,15 +272,18 @@ const AutoPublish = () => {
     const copyAssisted = async (platform) => {
         const txt = composeText({ description, hashtags, callToAction, promoPrice, productLink }, selectedProducts, platform === 'WHATSAPP_STATUS' ? 'FACEBOOK' : platform, overrides[platform]);
         try { await navigator.clipboard.writeText(txt); } catch { /* clipboard indisponible */ }
-        notifyAction('update', platform, 'Texte copié dans le presse-papier');
         if (platform === 'WHATSAPP_STATUS') {
             const waAcc = accounts.find(a => a.platform === 'WHATSAPP_STATUS');
             const digits = (waAcc?.accountName || '').replace(/[^0-9]/g, '');
             const waUrl = digits.length >= 6
                 ? `https://wa.me/${digits}?text=${encodeURIComponent(txt)}`
                 : `https://wa.me/?text=${encodeURIComponent(txt)}`;
+            notifyAction('update', 'WhatsApp', 'Texte copié ! Redirection vers WhatsApp pour publier ton statut.');
             window.open(waUrl, '_blank', 'noopener');
-        } else if (platform === 'TIKTOK') {
+            return;
+        }
+        notifyAction('update', platform, 'Texte copié dans le presse-papier');
+        if (platform === 'TIKTOK') {
             window.open('https://www.tiktok.com/upload', '_blank', 'noopener');
         } else if (platform === 'MESSENGER') {
             window.open('https://www.messenger.com/', '_blank', 'noopener');
@@ -304,10 +307,16 @@ const AutoPublish = () => {
             });
             if (res?.status === 'success') {
                 setLastResult(res.data);
-                const ok = (res.data?.results || []).filter(r => r.status === 'PUBLISHED');
-                const ko = (res.data?.results || []).filter(r => r.status === 'FAILED');
+                const results = res.data?.results || [];
+                const ok = results.filter(r => r.status === 'PUBLISHED');
+                const ko = results.filter(r => r.status === 'FAILED');
+                const assisted = results.filter(r => r.status === 'NOT_SUPPORTED');
                 if (ok.length) notifyAction('update', `${ok.length} publication(s)`, 'Réussies');
                 if (ko.length) notifyError(`${ko.length} publication(s) en échec : ${ko.map(r => r.platform).join(', ')}`, 'Publication');
+                if (assisted.length) {
+                    const first = assisted[0].platform;
+                    await copyAssisted(first);
+                }
                 loadHistory();
             }
         } catch (e) {
