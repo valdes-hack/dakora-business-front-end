@@ -93,8 +93,18 @@
 .fav-pop { animation: fav-pop 0.5s ease-out both; }
 
 @keyframes fav-marquee {
-  from { transform: translateX(0); }
-  to   { transform: translateX(-50%); }
+  from { transform: translate3d(0, 0, 0); }
+  to   { transform: translate3d(-50%, 0, 0); }
+}
+
+@keyframes fav-slide-left {
+  from { opacity: 0.45; transform: translate3d(28px, 0, 0) scale(0.96); }
+  to   { opacity: 1;    transform: translate3d(0, 0, 0) scale(1); }
+}
+
+@keyframes fav-slide-right {
+  from { opacity: 0.45; transform: translate3d(-28px, 0, 0) scale(0.96); }
+  to   { opacity: 1;    transform: translate3d(0, 0, 0) scale(1); }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Heart, ShoppingBag } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Heart, ShoppingBag } from 'lucide-react';
 import { useFavorites } from '../../hooks/useFavorites';
 import { useTheme } from '../../context/ThemeContext';
 import { getFullImageUrl } from '../../utils/imageUtils';
@@ -8,14 +8,14 @@ import { getFullImageUrl } from '../../utils/imageUtils';
 /**
  * Section « Nos produits favoris » de la page d'accueil.
  * Sept présentations pilotées par l'administration :
- * circular (3 cartes, centre agrandi, rotation continue), horizontal, autoscroll,
+ * circular (3 cartes, centre agrandi, rotation continue), horizontal, autoscroll (temps réel continu),
  * coverflow, grid, rotation3d, none (aucune animation).
  * Respecte prefers-reduced-motion : les animations basculent en présentation fixe.
  */
 
 const priceOf = (p) => (p.discountPrice != null ? p.discountPrice : p.basePrice);
 
-export const FavoriteProductCard = ({ product, scale = 100, dim = false, compact = false }) => {
+export const FavoriteProductCard = ({ product, scale = 100, dim = false, compact = false, mini = false }) => {
     const { theme } = useTheme();
     const { isFavorite, toggleFavorite } = useFavorites();
     const isDark = theme === 'dark';
@@ -24,53 +24,52 @@ export const FavoriteProductCard = ({ product, scale = 100, dim = false, compact
 
     return (
         <div
-            style={{ width: `${scale}%`, opacity: dim ? 0.55 : 1 }}
-            className={`shrink-0 mx-auto rounded-3xl border overflow-hidden transition-all duration-500 ${
-                compact ? 'max-w-[260px]' : 'max-w-[340px]'
+            style={{ width: `${scale}%`, opacity: dim ? 0.65 : 1 }}
+            className={`shrink-0 mx-auto rounded-2xl sm:rounded-3xl border overflow-hidden transition-all duration-500 ${
+                mini ? 'max-w-[140px] sm:max-w-[260px]' : compact ? 'max-w-[200px] sm:max-w-[260px]' : 'max-w-[210px] sm:max-w-[340px]'
             } ${isDark ? 'bg-[#161926] border-white/5' : 'bg-white border-gray-100 shadow-lg shadow-slate-200/60'}`}
         >
             <Link to={`/product/${product.slug}`} className="block relative aspect-square overflow-hidden bg-gray-100 dark:bg-[#111421]">
                 {img
                     ? <img src={getFullImageUrl(img)} alt={product.name} loading="lazy" decoding="async"
                           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
-                    : <div className="w-full h-full flex items-center justify-center"><ShoppingBag size={26} className="opacity-20" /></div>}
+                    : <div className="w-full h-full flex items-center justify-center"><ShoppingBag size={22} className="opacity-20" /></div>}
                 <button
                     type="button"
                     onClick={(e) => { e.preventDefault(); e.stopPropagation(); toggleFavorite(product, product.name); }}
                     title={fav ? 'Retirer des favoris' : 'Ajouter aux favoris'}
-                    className={`absolute top-3 right-3 p-2.5 rounded-2xl backdrop-blur-md border transition-all active:scale-90 ${
+                    className={`absolute top-2 right-2 sm:top-3 sm:right-3 p-1.5 sm:p-2.5 rounded-xl sm:rounded-2xl backdrop-blur-md border transition-all active:scale-90 ${
                         fav ? 'bg-red-500/20 border-red-500/40' : 'bg-white/70 dark:bg-black/40 border-white/30 dark:border-white/10'
                     }`}
                 >
-                    <Heart size={16} className={fav ? 'fill-red-500 text-red-500' : 'text-slate-600 dark:text-gray-300'} />
+                    <Heart size={mini ? 12 : 15} className={fav ? 'fill-red-500 text-red-500' : 'text-slate-600 dark:text-gray-300'} />
                 </button>
             </Link>
-            <div className="p-4 space-y-1.5">
-                <Link to={`/product/${product.slug}`} className="block text-sm font-black truncate text-slate-900 dark:text-white">
+            <div className={mini ? 'p-2 sm:p-4 space-y-0.5 sm:space-y-1.5' : 'p-3 sm:p-4 space-y-1 sm:space-y-1.5'}>
+                <Link to={`/product/${product.slug}`} className={`block font-black truncate text-slate-900 dark:text-white ${mini ? 'text-[11px] sm:text-sm' : 'text-xs sm:text-sm'}`}>
                     {product.name}
                 </Link>
-                <div className="flex items-center gap-2">
-                    {product.discountPrice != null && (
+                <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+                    {product.discountPrice != null && !mini && (
                         <span className="text-[10px] font-bold line-through text-slate-400">
                             {Number(product.basePrice || 0).toLocaleString('fr-FR')} F
                         </span>
                     )}
-                    <span className="text-indigo-500 font-black text-sm">
+                    <span className={`text-indigo-500 font-black ${mini ? 'text-[11px] sm:text-sm' : 'text-xs sm:text-sm'}`}>
                         {Number(priceOf(product) || 0).toLocaleString('fr-FR')} F
                     </span>
                 </div>
-                <p className={`text-[10px] font-black uppercase tracking-wider ${product.stockQty > 0 ? 'text-emerald-500' : 'text-red-400'}`}>
-                    {product.stockQty > 0 ? `En stock (${product.stockQty})` : 'Rupture de stock'}
-                </p>
+                {!mini && (
+                    <p className={`text-[9px] sm:text-[10px] font-black uppercase tracking-wider ${product.stockQty > 0 ? 'text-emerald-500' : 'text-red-400'}`}>
+                        {product.stockQty > 0 ? `En stock (${product.stockQty})` : 'Rupture de stock'}
+                    </p>
+                )}
             </div>
         </div>
     );
 };
 
 export const FavoritesCarousel = ({ products = [], config = {} }) => {
-    const { theme } = useTheme();
-    const isDark = theme === 'dark';
-
     const mode = config.animationType || 'circular';
     const speedMs = Math.max(500, Number(config.speedMs) || 3000);
     const transitionMs = Math.max(0, Number(config.transitionMs) || 700);
@@ -79,7 +78,6 @@ export const FavoritesCarousel = ({ products = [], config = {} }) => {
     const gap = Math.max(0, Number(config.gap) ?? 40);
     const autoScroll = config.autoScroll !== false;
     const direction = config.direction === 'right' ? 'right' : 'left';
-    const visibleCount = mode === 'circular' ? 3 : Math.min(6, Math.max(2, Number(config.visibleCount) || 3));
 
     const reducedMotion = useMemo(
         () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches,
@@ -88,13 +86,25 @@ export const FavoritesCarousel = ({ products = [], config = {} }) => {
     const effectiveMode = reducedMotion ? 'none' : mode;
 
     const [center, setCenter] = useState(0);
+    const [isMobile, setIsMobile] = useState(() => (typeof window !== 'undefined' ? window.innerWidth < 640 : false));
     const count = products.length;
     const timerRef = useRef(null);
 
     const step = direction === 'right' ? -1 : 1;
 
     useEffect(() => {
-        if (!autoScroll || effectiveMode === 'none' || count < 2) return;
+        if (typeof window === 'undefined') return undefined;
+        const onResize = () => setIsMobile(window.innerWidth < 640);
+        window.addEventListener('resize', onResize);
+        return () => window.removeEventListener('resize', onResize);
+    }, []);
+
+    useEffect(() => {
+        if (center >= count && count > 0) setCenter(0);
+    }, [count, center]);
+
+    useEffect(() => {
+        if (!autoScroll || effectiveMode === 'none' || effectiveMode === 'autoscroll' || count < 2) return;
         timerRef.current = setInterval(() => setCenter(c => (c + step + count) % count), speedMs);
         return () => clearInterval(timerRef.current);
     }, [autoScroll, effectiveMode, count, speedMs, step]);
@@ -105,10 +115,7 @@ export const FavoritesCarousel = ({ products = [], config = {} }) => {
     if (effectiveMode === 'none' || effectiveMode === 'grid') {
         return (
             <div
-                className={effectiveMode === 'grid' ? 'grid gap-4 sm:gap-6' : 'flex flex-wrap justify-center gap-4 sm:gap-6'}
-                style={effectiveMode === 'grid'
-                    ? { gridTemplateColumns: `repeat(auto-fit, minmax(220px, 1fr))` }
-                    : undefined}
+                className={effectiveMode === 'grid' ? 'grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-6' : 'flex flex-wrap justify-center gap-3 sm:gap-6'}
             >
                 {products.map((p, i) => (
                     <div key={p.id} style={effectiveMode === 'grid' ? { animationDelay: `${i * 90}ms` } : undefined}
@@ -120,29 +127,63 @@ export const FavoritesCarousel = ({ products = [], config = {} }) => {
         );
     }
 
-    // ── Carrousel circulaire : 3 visibles, centre agrandi, rotation continue ──
+    // ── Carrousel circulaire : 3 visibles sur mobile ET desktop, centre agrandi, mouvement réel ──
     if (effectiveMode === 'circular') {
         const prev = (center - 1 + count) % count;
         const next = (center + 1) % count;
-        const slide = (idx) => setCenter(idx);
+        const slide = (idx) => setCenter((idx + count) % count);
+        const animName = direction === 'right' ? 'fav-slide-right' : 'fav-slide-left';
+        const slideAnim = { animation: `${animName} ${Math.min(transitionMs, 650)}ms cubic-bezier(.22,.61,.36,1)` };
+
         return (
             <div>
-                <div className="relative flex items-center justify-center py-6 overflow-hidden">
-                    <div className="flex items-center justify-center" style={{ gap: `${gap}px` }}>
-                        <button type="button" onClick={() => slide(prev)} className="hidden sm:block" aria-label="Produit précédent">
-                            <div style={{ width: `${sideSize}%`, maxWidth: `${sideSize * 3}px`, transitionDuration: `${transitionMs}ms` }} className="transition-all duration-500">
-                                <FavoriteProductCard product={products[prev]} scale={100} dim compact />
-                            </div>
+                <div className="relative flex items-center justify-center py-4 sm:py-6 overflow-hidden">
+                    {count > 1 && (
+                        <button
+                            type="button"
+                            onClick={() => slide(prev)}
+                            aria-label="Produit précédent"
+                            className="absolute left-1 sm:left-3 z-20 w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-indigo-600/90 hover:bg-indigo-600 text-white shadow-lg shadow-indigo-500/40 flex items-center justify-center transition-transform active:scale-90"
+                        >
+                            <ChevronLeft size={18} />
                         </button>
-                        <div style={{ width: `${centerSize}%`, maxWidth: `${centerSize * 3.4}px`, transitionDuration: `${transitionMs}ms` }} className="transition-all duration-500 z-10">
+                    )}
+
+                    <div
+                        key={center}
+                        style={{ gap: `${isMobile ? Math.min(gap, 12) : gap}px`, ...slideAnim }}
+                        className="flex items-center justify-center w-full px-6 sm:px-12"
+                    >
+                        {count >= 2 && (
+                            <button type="button" onClick={() => slide(prev)} aria-label="Produit précédent" className="w-[24%] sm:w-auto shrink-0">
+                                <div style={!isMobile ? { width: `${sideSize}%`, maxWidth: `${sideSize * 3}px` } : undefined} className="transition-all duration-500 scale-95 sm:scale-100">
+                                    <FavoriteProductCard product={products[prev]} scale={100} dim compact mini />
+                                </div>
+                            </button>
+                        )}
+                        <div style={!isMobile ? { width: `${centerSize}%`, maxWidth: `${centerSize * 3.4}px` } : undefined} className="w-[46%] sm:w-auto shrink-0 transition-all duration-500 z-10">
                             <FavoriteProductCard product={products[center]} scale={100} />
                         </div>
-                        <button type="button" onClick={() => slide(next)} className="hidden sm:block" aria-label="Produit suivant">
-                            <div style={{ width: `${sideSize}%`, maxWidth: `${sideSize * 3}px`, transitionDuration: `${transitionMs}ms` }} className="transition-all duration-500">
-                                <FavoriteProductCard product={products[next]} scale={100} dim compact />
-                            </div>
-                        </button>
+                        {count >= 2 && (
+                            <button type="button" onClick={() => slide(next)} aria-label="Produit suivant" className="w-[24%] sm:w-auto shrink-0">
+                                <div style={!isMobile ? { width: `${sideSize}%`, maxWidth: `${sideSize * 3}px` } : undefined} className="transition-all duration-500 scale-95 sm:scale-100">
+                                    <FavoriteProductCard product={products[next]} scale={100} dim compact mini />
+                                </div>
+                            </button>
+                        )}
                     </div>
+
+                    {count > 1 && (
+                        <button
+                            type="button"
+                            onClick={() => slide(next)}
+                            aria-label="Produit suivant"
+                            className="absolute right-1 sm:right-3 z-20 w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-indigo-600/90 hover:bg-indigo-600 text-white shadow-lg shadow-indigo-500/40 flex items-center justify-center transition-transform active:scale-90"
+                        >
+                            <ChevronRight size={18} />
+                        </button>
+                    )}
+
                     <div className="absolute -bottom-4 left-1/2 -translate-x-1/2 w-[70%] h-10 rounded-[100%] bg-indigo-500/10 blur-2xl pointer-events-none" />
                 </div>
                 <div className="flex items-center justify-center gap-2 mt-2">
@@ -157,10 +198,11 @@ export const FavoritesCarousel = ({ products = [], config = {} }) => {
 
     // ── Carrousel horizontal : une carte active, voisines partiellement visibles ──
     if (effectiveMode === 'horizontal') {
-        const cardW = Math.min(340, Math.max(200, centerSize * 3));
+        const cardW = isMobile ? 210 : Math.min(340, Math.max(200, centerSize * 3));
+        const activeGap = isMobile ? Math.min(gap, 16) : gap;
         return (
             <div className="overflow-hidden py-4">
-                <div className="flex items-center" style={{ gap: `${gap}px`, transform: `translateX(calc(50% - ${cardW / 2}px - ${(center) * (cardW + gap)}px))`, transition: `transform ${transitionMs}ms ease` }}>
+                <div className="flex items-center" style={{ gap: `${activeGap}px`, transform: `translateX(calc(50% - ${cardW / 2}px - ${center * (cardW + activeGap)}px))`, transition: `transform ${transitionMs}ms ease` }}>
                     {products.map((p, i) => (
                         <div key={p.id} style={{ width: `${cardW}px`, opacity: i === center ? 1 : 0.6 }}
                             className="transition-all duration-500 shrink-0">
@@ -172,14 +214,30 @@ export const FavoritesCarousel = ({ products = [], config = {} }) => {
         );
     }
 
-    // ── Défilement automatique continu (marquee) ──
+    // ── Défilement continu (temps réel) : bande fluide infinie sur mobile et desktop ──
     if (effectiveMode === 'autoscroll') {
-        const loop = [...products, ...products];
+        const activeGap = isMobile ? Math.min(gap, 16) : gap;
+        const unitCopies = Math.max(1, Math.ceil(6 / count));
+        const half = Array.from({ length: unitCopies }, () => products).flat();
+        const loop = [...half, ...half];
+        const durationMs = Math.max(6000, half.length * Math.max(1400, speedMs));
         return (
             <div className="overflow-hidden py-4">
-                <div className="flex" style={{ gap: `${gap}px`, animation: `fav-marquee ${Math.max(speedMs * 2, 8000)}ms linear infinite` }}>
+                <div
+                    className="flex w-max will-change-transform"
+                    style={{
+                        gap: `${activeGap}px`,
+                        paddingRight: `${activeGap}px`,
+                        animationName: 'fav-marquee',
+                        animationDuration: `${durationMs}ms`,
+                        animationTimingFunction: 'linear',
+                        animationIterationCount: 'infinite',
+                        animationDirection: direction === 'right' ? 'reverse' : 'normal',
+                        animationPlayState: autoScroll ? 'running' : 'paused',
+                    }}
+                >
                     {loop.map((p, i) => (
-                        <div key={`${p.id}-${i}`} style={{ width: '260px' }} className="shrink-0">
+                        <div key={`${p.id}-${i}`} className="w-[175px] sm:w-[250px] shrink-0">
                             <FavoriteProductCard product={p} scale={100} compact />
                         </div>
                     ))}
@@ -192,11 +250,11 @@ export const FavoritesCarousel = ({ products = [], config = {} }) => {
     if (effectiveMode === 'coverflow') {
         return (
             <div className="overflow-hidden py-8">
-                <div className="flex items-center justify-center" style={{ perspective: '1200px', gap: `${gap}px` }}>
+                <div className="flex items-center justify-center" style={{ perspective: '1200px', gap: `${isMobile ? Math.min(gap, 12) : gap}px` }}>
                     {products.map((p, i) => {
                         const offset = i - center;
                         const abs = Math.abs(offset);
-                        if (abs > 2) return null;
+                        if (abs > (isMobile ? 1 : 2)) return null;
                         const rot = offset * -45;
                         const scale = offset === 0 ? 1 : sideSize / 100;
                         return (
@@ -207,7 +265,7 @@ export const FavoritesCarousel = ({ products = [], config = {} }) => {
                                     transition: `transform ${transitionMs}ms ease, opacity ${transitionMs}ms ease`,
                                     zIndex: 10 - abs,
                                 }}
-                                className="shrink-0 cursor-pointer">
+                                className="shrink-0 cursor-pointer w-[170px] sm:w-[260px]">
                                 <FavoriteProductCard product={p} scale={100} compact={offset !== 0} />
                             </div>
                         );
@@ -218,17 +276,18 @@ export const FavoritesCarousel = ({ products = [], config = {} }) => {
     }
 
     // ── Rotation 3D : cylindre tournant ──
-    // rotation3d
     const angle = 360 / Math.max(count, 1);
+    const radius = isMobile ? 210 : 320;
     return (
         <div className="overflow-hidden py-10">
-            <div className="flex items-center justify-center" style={{ perspective: '1400px' }}>
+            <div className="flex items-center justify-center scale-90 sm:scale-100" style={{ perspective: '1400px' }}>
                 <div style={{
                     transformStyle: 'preserve-3d',
                     transform: `rotateY(${-(center) * angle}deg)`,
                     transition: `transform ${transitionMs}ms cubic-bezier(.22,.61,.36,1)`,
                     position: 'relative',
-                    width: '240px', height: '300px',
+                    width: isMobile ? '190px' : '240px',
+                    height: isMobile ? '260px' : '300px',
                 }}>
                     {products.map((p, i) => {
                         const isActive = i === center;
@@ -237,7 +296,8 @@ export const FavoritesCarousel = ({ products = [], config = {} }) => {
                                 style={{
                                     position: 'absolute',
                                     left: 0, top: 0,
-                                    transform: `rotateY(${i * angle}deg) translateZ(320px)`,
+                                    width: '100%',
+                                    transform: `rotateY(${i * angle}deg) translateZ(${radius}px)`,
                                     backfaceVisibility: 'hidden',
                                     opacity: isActive ? 1 : 0.5,
                                     transition: `opacity ${transitionMs}ms ease`,

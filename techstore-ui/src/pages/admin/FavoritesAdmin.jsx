@@ -17,9 +17,9 @@ import {
  */
 
 const ANIMATIONS = [
-    { id: 'circular',   label: 'Carrousel circulaire', desc: '3 produits : centre agrandi, rotation continue en boucle.' },
+    { id: 'circular',   label: 'Carrousel circulaire', desc: '3 produits : centre agrandi, rotation continue en boucle (mobile & PC).' },
+    { id: 'autoscroll', label: 'Défilement continu (temps réel)', desc: 'Les cartes bougent en continu en temps réel sur mobile et ordinateur.' },
     { id: 'horizontal', label: 'Carrousel horizontal', desc: 'Défilement latéral doux, une vedette mise en avant.' },
-    { id: 'autoscroll', label: 'Défilement automatique', desc: 'Bande continue de droite à gauche, en boucle.' },
     { id: 'coverflow',  label: 'Effet Coverflow',       desc: 'Centre en grand, latérales inclinées en perspective.' },
     { id: 'grid',       label: 'Grille animée',         desc: 'Grille avec apparitions décalées et discrètes.' },
     { id: 'rotation3d', label: 'Rotation 3D',           desc: 'Cylindre 3D qui tourne entre les produits.' },
