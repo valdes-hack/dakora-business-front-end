@@ -456,7 +456,7 @@ const AutoPublish = () => {
 
             {/* ══ ÉTAPE 0 : SÉLECTION DES PRODUITS ══ */}
             {step === 0 && (
-                <div className="space-y-4">
+                <div className={`space-y-4 ${selectedIds.length > 0 ? 'pb-24' : ''}`}>
                     <div className="flex flex-wrap items-center gap-2">
                         <div className={`flex items-center gap-2 px-4 py-2.5 rounded-2xl border flex-1 min-w-[220px] ${isDark ? 'bg-white/5 border-white/10' : 'bg-white border-gray-200'}`}>
                             <Search size={15} className="text-indigo-500 shrink-0" />
@@ -527,6 +527,56 @@ const AutoPublish = () => {
                             Continuer <ArrowRight size={14} />
                         </button>
                     </div>
+
+                    {/* Barre flottante visible dès le 1er produit sélectionné (sans avoir à scroller en bas) */}
+                    {selectedIds.length > 0 && (
+                        <div className="fixed bottom-4 left-3 right-3 sm:left-auto sm:right-6 sm:w-auto z-40">
+                            <div className={`flex flex-wrap items-center justify-between sm:justify-end gap-2 sm:gap-3 px-4 py-3 rounded-3xl border backdrop-blur-xl shadow-2xl ${
+                                isDark ? 'bg-[#14172b]/95 border-indigo-500/30 shadow-black/60' : 'bg-white/95 border-indigo-200 shadow-indigo-900/20'
+                            }`}>
+                                <div className="text-left pr-2">
+                                    <p className={`text-xs font-black ${isDark ? 'text-white' : 'text-slate-800'}`}>
+                                        {selectedIds.length} produit{selectedIds.length > 1 ? 's' : ''}
+                                    </p>
+                                    <p className={`text-[10px] font-bold ${isDark ? 'text-gray-400' : 'text-slate-500'}`}>
+                                        {preparingPhotos
+                                            ? 'Préparation photos...'
+                                            : `${preparedFiles.length} photo${preparedFiles.length > 1 ? 's' : ''} prête${preparedFiles.length > 1 ? 's' : ''}`}
+                                    </p>
+                                </div>
+
+                                <button
+                                    type="button"
+                                    onClick={() => setStep(1)}
+                                    className={`px-3.5 py-2.5 rounded-2xl text-[11px] font-black uppercase tracking-wider border transition-all ${
+                                        isDark ? 'border-white/15 text-gray-200 hover:bg-white/10' : 'border-gray-200 text-slate-700 hover:bg-gray-100'
+                                    }`}
+                                >
+                                    Modifier texte
+                                </button>
+
+                                {canNativeShare && (
+                                    <button
+                                        type="button"
+                                        disabled={preparingPhotos}
+                                        onClick={shareNativeWithPhotos}
+                                        className="flex items-center gap-1.5 px-4 py-2.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-green-600 text-white font-black text-[11px] uppercase tracking-wider shadow-lg shadow-emerald-500/30 hover:opacity-95 disabled:opacity-50 transition-all active:scale-95"
+                                    >
+                                        {preparingPhotos ? <RefreshCw size={14} className="animate-spin" /> : <Share2 size={14} />}
+                                        Partager ({preparedFiles.length})
+                                    </button>
+                                )}
+
+                                <button
+                                    type="button"
+                                    onClick={() => setStep(2)}
+                                    className="flex items-center gap-1.5 px-4 py-2.5 rounded-2xl bg-indigo-600 text-white font-black text-[11px] uppercase tracking-wider shadow-lg shadow-indigo-500/30 hover:bg-indigo-700 transition-all active:scale-95"
+                                >
+                                    Partager <ArrowRight size={14} />
+                                </button>
+                            </div>
+                        </div>
+                    )}
                 </div>
             )}
 
