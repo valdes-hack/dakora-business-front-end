@@ -6,7 +6,7 @@ import { getFullImageUrl } from '../../utils/imageUtils';
 import {
     RefreshCw, Search, ChevronRight, Send, Eye, X, ExternalLink,
     RotateCw, CheckCircle2, AlertTriangle, Info, Package, Hash, Megaphone,
-    ArrowLeft, ArrowRight, Save
+    ArrowLeft, ArrowRight, Save, Share2, Smartphone, Monitor
 } from 'lucide-react';
 
 /* ── Icônes de marque ───────────────────────────────────────────── */
@@ -131,17 +131,31 @@ const AutoPublish = () => {
     const [overrides, setOverrides] = useState({});
     const [previewOpen, setPreviewOpen] = useState(false);
 
+    // Numéro WhatsApp de l'admin (issu des paramètres généraux du site)
+    const [adminPhone, setAdminPhone] = useState('');
+
     // Étape 3 : résultat
     const [publishing, setPublishing] = useState(false);
     const [lastResult, setLastResult] = useState(null);
 
+    const isMobileDevice = useMemo(() => {
+        if (typeof navigator === 'undefined' || typeof window === 'undefined') return false;
+        return /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)
+            || (navigator.maxTouchPoints > 1 && window.innerWidth < 1024);
+    }, []);
+    const canNativeShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
+
     const loadAll = useCallback(async () => {
         setLoading(true);
         try {
-            const [accRes, prodRes] = await Promise.all([
+            const [accRes, prodRes, settRes] = await Promise.all([
                 AdminService.getSocialAccounts(),
                 AdminService.getAdminProducts(),
+                AdminService.getPublicSettings().catch(() => null),
             ]);
+            const fallbackAdminPhone = settRes?.data?.whatsappNumber || settRes?.data?.contactPhone || '';
+            if (fallbackAdminPhone) setAdminPhone(fallbackAdminPhone);
+
             if (accRes?.status === 'success') {
                 const list = accRes.data || [];
                 setAccounts(list);
@@ -150,6 +164,9 @@ const AutoPublish = () => {
                     list.forEach(a => {
                         if (a.accountName && !next[a.platform]) next[a.platform] = a.accountName;
                     });
+                    if (!next.WHATSAPP_STATUS && fallbackAdminPhone) {
+                        next.WHATSAPP_STATUS = fallbackAdminPhone;
+                    }
                     return next;
                 });
             }
@@ -269,16 +286,39 @@ const AutoPublish = () => {
         }
     };
 
-    const copyAssisted = async (platform) => {
-        const txt = composeText({ description, hashtags, callToAction, promoPrice, productLink }, selectedProducts, platform === 'WHATSAPP_STATUS' ? 'FACEBOOK' : platform, overrides[platform]);
-        try { await navigator.clipboard.writeText(txt); } catch { /* clipboard indisponible */ }
+    const getAdminWhatsappDigits = () => {
+        const waAcc = accounts.find(a => a.platform === 'WHATSAPP_STATUS');
+        const raw = waAcc?.accountName || configInputs.WHATSAPP_STATUS || adminPhone || '';
+        return raw.replace(/[^0-9]/g, '');
+    };
+
+    const buildShareFiles = async () => {
+        const files = [];
+        for (const p of selectedProducts.slice(0, 4)) {
+            const rawImg = p.images?.[0]?.url;
+            if (!rawImg) continue;
+            try {
+                const url = getFullImageUrl(rawImg);
+                const resp = await fetch(url, { mode: 'cors' });
+                if (!resp.ok) continue;
+                const blob = await resp.blob();
+                const ext = (blob.type && blob.type.split('/')[1]) || 'jpg';
+                const safeName = (p.slug || p.name || `produit-${p.id}`).replace(/[^a-zA-Z0-9_-]/g, '_');
+                files.push(new File([blob], `${safeName}.${ext}`, { type: blob.type || 'image/jpeg' }));
+            } catch {
+                // CORS ou image indisponible : on continue sans bloquer le partage texte
+            }
+        }
+        return files;
+    };
+
+    const openPcOrWebFallback = (platform, txt) => {
         if (platform === 'WHATSAPP_STATUS') {
-            const waAcc = accounts.find(a => a.platform === 'WHATSAPP_STATUS');
-            const digits = (waAcc?.accountName || '').replace(/[^0-9]/g, '');
+            const digits = getAdminWhatsappDigits();
             const waUrl = digits.length >= 6
                 ? `https://wa.me/${digits}?text=${encodeURIComponent(txt)}`
                 : `https://wa.me/?text=${encodeURIComponent(txt)}`;
-            notifyAction('update', 'WhatsApp', 'Texte copié ! Redirection vers WhatsApp pour publier ton statut.');
+            notifyAction('update', 'WhatsApp (PC)', 'Texte copié ! Ouverture de WhatsApp avec le numéro admin.');
             window.open(waUrl, '_blank', 'noopener');
             return;
         }
@@ -292,6 +332,48 @@ const AutoPublish = () => {
         } else if (platform === 'FACEBOOK') {
             window.open('https://www.facebook.com/', '_blank', 'noopener');
         }
+    };
+
+    const shareViaNativeMenu = async (platform = 'WHATSAPP_STATUS') => {
+        const txt = composeText({ description, hashtags, callToAction, promoPrice, productLink }, selectedProducts, platform === 'WHATSAPP_STATUS' ? 'FACEBOOK' : platform, overrides[platform]);
+        try { await navigator.clipboard.writeText(txt); } catch { /* clipboard indisponible */ }
+
+        if (!canNativeShare) {
+            openPcOrWebFallback(platform, txt);
+            return;
+        }
+
+        const primary = selectedProducts[0];
+        const shareUrl = (productLink && productLink.trim())
+            || (primary?.slug ? `${window.location.origin}/product/${primary.slug}` : window.location.origin);
+
+        try {
+            const files = await buildShareFiles();
+            const shareData = {
+                title: primary?.name || 'DAKORA BUSINESS',
+                text: txt,
+                url: shareUrl,
+            };
+            if (files.length && navigator.canShare && navigator.canShare({ files })) {
+                shareData.files = files;
+            }
+            notifyAction('update', 'Partage mobile', 'Texte copié ! Choisis Statut WhatsApp ou un réseau dans le menu.');
+            await navigator.share(shareData);
+        } catch (err) {
+            if (err?.name === 'AbortError') return;
+            openPcOrWebFallback(platform, txt);
+        }
+    };
+
+    const copyAssisted = async (platform) => {
+        const txt = composeText({ description, hashtags, callToAction, promoPrice, productLink }, selectedProducts, platform === 'WHATSAPP_STATUS' ? 'FACEBOOK' : platform, overrides[platform]);
+        try { await navigator.clipboard.writeText(txt); } catch { /* clipboard indisponible */ }
+
+        if (isMobileDevice && canNativeShare) {
+            await shareViaNativeMenu(platform);
+            return;
+        }
+        openPcOrWebFallback(platform, txt);
     };
 
     const publishNow = async () => {
@@ -735,17 +817,34 @@ const AutoPublish = () => {
                         {publishing ? 'Publication en cours...' : 'PUBLIER MAINTENANT'}
                     </button>
 
-                    {/* Publication assistée / partage rapide pour les réseaux configurés sans OAuth */}
+                    {/* Publication assistée / partage rapide (adapté mobile & PC) */}
                     {selectedPlatforms.some(pl => !accounts.find(a => a.platform === pl)?.autoPublish) && (
-                        <div className={`p-4 rounded-2xl border ${isDark ? 'border-amber-500/20 bg-amber-500/5' : 'border-amber-200 bg-amber-50'}`}>
-                            <p className="text-xs font-black text-amber-500 mb-3">Partage / publication rapide (texte copié automatiquement)</p>
+                        <div className={`p-4 rounded-2xl border space-y-3 ${isDark ? 'border-amber-500/20 bg-amber-500/5' : 'border-amber-200 bg-amber-50'}`}>
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                <p className="text-xs font-black text-amber-500 flex items-center gap-1.5">
+                                    {isMobileDevice ? <Smartphone size={14} /> : <Monitor size={14} />}
+                                    Partage / publication rapide (texte copié automatiquement)
+                                </p>
+                                <span className={`text-[10px] font-bold px-2.5 py-1 rounded-full ${isDark ? 'bg-white/5 text-gray-300' : 'bg-white text-slate-600 border border-amber-200'}`}>
+                                    {isMobileDevice && canNativeShare
+                                        ? 'Mode Mobile : menu de partage natif avec photo'
+                                        : `Mode PC : redirection WhatsApp Admin${getAdminWhatsappDigits() ? ` (+${getAdminWhatsappDigits()})` : ''}`}
+                                </span>
+                            </div>
                             <div className="flex flex-wrap gap-2">
+                                {canNativeShare && (
+                                    <button type="button" onClick={() => shareViaNativeMenu(selectedPlatforms[0] || 'WHATSAPP_STATUS')}
+                                        className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-[10px] font-black uppercase bg-emerald-500 text-white shadow-md shadow-emerald-500/25 hover:bg-emerald-600 transition-all">
+                                        <Share2 size={14} /> Partager via le menu du téléphone (Statut WhatsApp…)
+                                    </button>
+                                )}
                                 {selectedPlatforms.filter(pl => !accounts.find(a => a.platform === pl)?.autoPublish).map(pl => {
                                     const acc = accounts.find(a => a.platform === pl);
+                                    const displayNum = pl === 'WHATSAPP_STATUS' ? (acc?.accountName || adminPhone) : acc?.accountName;
                                     return (
                                         <button key={pl} onClick={() => copyAssisted(pl)}
                                             className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-[10px] font-black uppercase bg-amber-500/10 text-amber-500 border border-amber-500/30 hover:bg-amber-500 hover:text-white transition-all">
-                                            {PLATFORM_ICONS[pl]} Copier & ouvrir {acc?.label || pl}{acc?.accountName ? ` (${acc.accountName})` : ''}
+                                            {PLATFORM_ICONS[pl]} {isMobileDevice && canNativeShare ? 'Partager' : 'Copier & ouvrir'} {acc?.label || pl}{displayNum ? ` (${displayNum})` : ''}
                                         </button>
                                     );
                                 })}
