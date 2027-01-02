@@ -69,6 +69,7 @@ const Catalog          = lazy(() => import('../pages/public/Catalog'));
 const Promotions       = lazy(() => import('../pages/public/Promotions'));
 const ProductDetail    = lazy(() => import('../pages/public/ProductDetail'));
 const CheckoutPage     = lazy(() => import('../pages/public/CheckoutPage'));
+const QuickOrder       = lazy(() => import('../pages/public/QuickOrder'));
 const TrackOrder       = lazy(() => import('../pages/public/TrackOrder'));
 const Collections      = lazy(() => import('../pages/public/Collections'));
 const CollectionDetail = lazy(() => import('../pages/public/CollectionDetail'));
@@ -118,6 +119,7 @@ const AppRouter = () => {
             <Route path="/a-propos" element={<Suspense fallback={<PageSkeleton />}><About /></Suspense>} />
             <Route path="/about" element={<Navigate to="/a-propos" replace />} />
             <Route path="/checkout" element={<Suspense fallback={<PageSkeleton />}><CheckoutPage /></Suspense>} />
+            <Route path="/quick-order" element={<Suspense fallback={<PageSkeleton />}><QuickOrder /></Suspense>} />
             <Route path="/track" element={<Suspense fallback={<PageSkeleton />}><TrackOrder /></Suspense>} />
 
             {/* 2. ESPACE CLIENT */}

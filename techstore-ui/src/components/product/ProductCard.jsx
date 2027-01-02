@@ -1,13 +1,16 @@
 import React, { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
-import { Star, Plus, ShieldCheck, Heart, Zap, Check, ShoppingBag, Eye } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { Star, Plus, ShieldCheck, Heart, Zap, Check, ShoppingBag, Eye, MessageCircle } from 'lucide-react';
 import { useCart } from '../../context/CartContext';
 import { useFavorites } from '../../hooks/useFavorites';
+import { useAppContext } from '../../context/AppContext';
 import { getFullImageUrl } from '../../utils/imageUtils';
 
 const ProductCard = ({ product, viewMode = 'grid', imageFit: propImageFit }) => {
     const { addToCart } = useCart();
     const { isFavorite, toggleFavorite } = useFavorites();
+    const { settings } = useAppContext();
+    const navigate = useNavigate();
     const [added, setAdded] = useState(false);
     const wished = isFavorite(product.id);
 
@@ -89,7 +92,12 @@ const ProductCard = ({ product, viewMode = 'grid', imageFit: propImageFit }) => 
         e.preventDefault();
         e.stopPropagation();
         if (isOutOfStock) return;
-        addToCart(product.id, defaultVariant?.id || null, 1);
+        // Si le produit a des variantes, aller sur la fiche pour choisir
+        if (hasVariants) {
+            navigate(`/product/${product.slug}`);
+            return;
+        }
+        addToCart(product.id, null, 1);
         setAdded(true);
         setTimeout(() => setAdded(false), 1800);
     };
@@ -98,6 +106,15 @@ const ProductCard = ({ product, viewMode = 'grid', imageFit: propImageFit }) => 
         e.preventDefault();
         e.stopPropagation();
         toggleFavorite(product, product.name);
+    };
+
+    // Commande rapide WhatsApp
+    const handleQuickOrder = (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const priceVal = unitPrice ? String(Math.round(unitPrice)) : '';
+        const img = displayImage.startsWith('http') ? displayImage : '';
+        navigate(`/quick-order?productId=${product.id}&productName=${encodeURIComponent(product.name)}&price=${priceVal}&img=${encodeURIComponent(img)}`);
     };
 
     // ═════════════════════════════════════════════════════════
@@ -204,6 +221,16 @@ const ProductCard = ({ product, viewMode = 'grid', imageFit: propImageFit }) => 
                                 <Heart size={16} className={wished ? 'fill-red-500 text-red-500' : 'text-gray-400'} />
                             </button>
 
+                            {!isOutOfStock && (
+                                <button
+                                    onClick={handleQuickOrder}
+                                    className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#25D366] hover:bg-[#20bc59] text-white font-black text-xs uppercase tracking-wider transition-all shadow-lg shadow-green-500/20 active:scale-95"
+                                >
+                                    <MessageCircle size={14} />
+                                    Payer
+                                </button>
+                            )}
+
                             <button
                                 onClick={handleAddClick}
                                 disabled={isOutOfStock}
@@ -222,10 +249,15 @@ const ProductCard = ({ product, viewMode = 'grid', imageFit: propImageFit }) => 
                                     </>
                                 ) : isOutOfStock ? (
                                     <span>Épuisé</span>
+                                ) : hasVariants ? (
+                                    <>
+                                        <Eye size={14} />
+                                        <span>Choisir</span>
+                                    </>
                                 ) : (
                                     <>
                                         <ShoppingBag size={14} />
-                                        <span>Ajouter</span>
+                                        <span>Panier</span>
                                     </>
                                 )}
                             </button>
@@ -444,7 +476,17 @@ const ProductCard = ({ product, viewMode = 'grid', imageFit: propImageFit }) => 
                             </span>
                         </div>
 
-                        <button
+                        <div className="flex items-center gap-2">
+                            {!isOutOfStock && (
+                                <button
+                                    onClick={handleQuickOrder}
+                                    className="flex items-center gap-2 px-4 py-3 rounded-2xl bg-[#25D366] hover:bg-[#20bc59] text-white text-xs font-black uppercase tracking-wider transition-all shadow-lg shadow-green-500/20 active:scale-95"
+                                >
+                                    <MessageCircle size={14} />
+                                    Payer
+                                </button>
+                            )}
+                            <button
                             onClick={handleAddClick}
                             disabled={isOutOfStock}
                             className={`flex items-center gap-2 px-5 py-3 rounded-2xl text-xs font-black uppercase tracking-wider transition-all duration-300 active:scale-95 shadow-lg ${
@@ -455,9 +497,10 @@ const ProductCard = ({ product, viewMode = 'grid', imageFit: propImageFit }) => 
                                         : 'bg-indigo-600 hover:bg-indigo-700 text-white shadow-indigo-500/30'
                             }`}
                         >
-                            {added ? <Check size={16} strokeWidth={3} /> : <Plus size={16} strokeWidth={3} />}
-                            <span>{added ? 'Ajouté' : isOutOfStock ? 'Épuisé' : 'Commander'}</span>
+                            {added ? <Check size={16} strokeWidth={3} /> : hasVariants ? <Eye size={16} strokeWidth={2.5} /> : <Plus size={16} strokeWidth={3} />}
+                            <span>{added ? 'Ajouté' : isOutOfStock ? 'Épuisé' : hasVariants ? 'Choisir' : 'Panier'}</span>
                         </button>
+                        </div>
                     </div>
                 </div>
             </Link>
@@ -561,7 +604,7 @@ const ProductCard = ({ product, viewMode = 'grid', imageFit: propImageFit }) => 
                     </span>
                 </div>
 
-                {/* Prix + Bouton */}
+                {/* Prix + Boutons */}
                 <div className="flex items-end justify-between mt-auto pt-2 border-t border-gray-100 dark:border-white/5">
                     <div className="flex flex-col leading-tight">
                         {formattedOriginal && (
@@ -575,29 +618,48 @@ const ProductCard = ({ product, viewMode = 'grid', imageFit: propImageFit }) => 
                         </span>
                     </div>
 
-                    <button
-                        onClick={handleAddClick}
-                        disabled={isOutOfStock}
-                        className={`flex items-center justify-center rounded-xl sm:rounded-2xl transition-all duration-300 active:scale-90 shadow-lg z-10 shrink-0 ${
-                            isOutOfStock
-                                ? 'bg-gray-200 dark:bg-white/10 text-gray-400 cursor-not-allowed shadow-none p-2'
-                                : added
-                                    ? 'bg-emerald-500 shadow-emerald-500/30 px-2.5 sm:px-3 py-2 sm:py-2.5 gap-1'
-                                    : 'bg-apple-dark dark:bg-indigo-600 hover:bg-indigo-600 dark:hover:bg-indigo-500 shadow-black/20 dark:shadow-indigo-500/30 p-2 sm:p-2.5'
-                        }`}
-                        aria-label="Ajouter au panier"
-                    >
-                        {added ? (
-                            <>
-                                <Check size={12} strokeWidth={3} className="text-white" />
-                                <span className="text-white text-[9px] font-black uppercase tracking-widest hidden sm:block">OK</span>
-                            </>
-                        ) : isOutOfStock ? (
-                            <span className="text-[9px] font-bold uppercase px-1">0</span>
-                        ) : (
-                            <Plus size={16} className="text-white" strokeWidth={3} />
+                    <div className="flex items-center gap-1.5">
+                        {/* Bouton Payer maintenant */}
+                        {!isOutOfStock && (
+                            <button
+                                onClick={handleQuickOrder}
+                                className="flex items-center gap-1 px-2.5 py-2 rounded-xl bg-[#25D366] hover:bg-[#20bc59] text-white text-[9px] font-black uppercase tracking-wide transition-all active:scale-90 shadow-lg shadow-green-500/20 shrink-0 z-10"
+                                aria-label="Commander via WhatsApp"
+                                title="Commander via WhatsApp"
+                            >
+                                <MessageCircle size={12} />
+                                <span className="hidden sm:block">Payer</span>
+                            </button>
                         )}
-                    </button>
+
+                        {/* Bouton Ajouter au panier / Choisir variante */}
+                        <button
+                            onClick={handleAddClick}
+                            disabled={isOutOfStock}
+                            className={`flex items-center justify-center rounded-xl sm:rounded-2xl transition-all duration-300 active:scale-90 shadow-lg z-10 shrink-0 ${
+                                isOutOfStock
+                                    ? 'bg-gray-200 dark:bg-white/10 text-gray-400 cursor-not-allowed shadow-none p-2'
+                                    : added
+                                        ? 'bg-emerald-500 shadow-emerald-500/30 px-2.5 sm:px-3 py-2 sm:py-2.5 gap-1'
+                                        : 'bg-apple-dark dark:bg-indigo-600 hover:bg-indigo-600 dark:hover:bg-indigo-500 shadow-black/20 dark:shadow-indigo-500/30 p-2 sm:p-2.5'
+                            }`}
+                            aria-label={hasVariants ? 'Choisir une variante' : 'Ajouter au panier'}
+                            title={hasVariants ? 'Choisir une variante' : 'Ajouter au panier'}
+                        >
+                            {added ? (
+                                <>
+                                    <Check size={12} strokeWidth={3} className="text-white" />
+                                    <span className="text-white text-[9px] font-black uppercase tracking-widest hidden sm:block">OK</span>
+                                </>
+                            ) : isOutOfStock ? (
+                                <span className="text-[9px] font-bold uppercase px-1">0</span>
+                            ) : hasVariants ? (
+                                <Eye size={14} className="text-white" strokeWidth={2.5} />
+                            ) : (
+                                <Plus size={16} className="text-white" strokeWidth={3} />
+                            )}
+                        </button>
+                    </div>
                 </div>
             </div>
 

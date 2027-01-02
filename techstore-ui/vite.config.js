@@ -15,48 +15,61 @@ export default defineConfig({
         navigateFallbackDenylist: [/^\/api/],
         runtimeCaching: [
           {
-            // API GET publiques (produits, catégories, réglages) – NetworkFirst avec timeout court
-            // Si le serveur est en veille (cold start), sert le cache PWA au bout de 3.5s au lieu de bloquer
-            urlPattern: ({ url, request }) => 
-              request.method === 'GET' && 
+            // Pages HTML navigables — StaleWhileRevalidate : sert le cache instantanément,
+            // met à jour en arrière-plan. L'utilisateur voit la page même hors ligne.
+            urlPattern: ({ request }) => request.mode === 'navigate',
+            handler: 'StaleWhileRevalidate',
+            options: {
+              cacheName: 'dakora-pages-cache',
+              expiration: { maxEntries: 30, maxAgeSeconds: 60 * 60 * 24 * 7 },
+              cacheableResponse: { statuses: [0, 200] },
+            },
+          },
+          {
+            // API GET publiques (produits, catégories, réglages) — StaleWhileRevalidate
+            // Sert le cache immédiatement (même si le backend Render dort),
+            // puis met à jour en arrière-plan. Les données restent disponibles entre les visites.
+            urlPattern: ({ url, request }) =>
+              request.method === 'GET' &&
               (url.hostname.includes('onrender.com') || url.hostname === 'localhost') &&
               !url.pathname.includes('/cart') &&
               !url.pathname.includes('/admin') &&
               !url.pathname.includes('/auth'),
-            handler: 'NetworkFirst',
+            handler: 'StaleWhileRevalidate',
             options: {
-              cacheName: 'peoc-api-cache',
-              networkTimeoutSeconds: 8,
-              expiration: { maxEntries: 150, maxAgeSeconds: 60 * 60 * 24 },
+              cacheName: 'dakora-api-cache',
+              expiration: { maxEntries: 300, maxAgeSeconds: 60 * 60 * 24 * 7 },
               cacheableResponse: { statuses: [0, 200] },
             },
           },
           {
-            // Images Cloudinary – CacheFirst 30 jours (chargement ultra-rapide en PWA)
+            // Images Cloudinary — CacheFirst 60 jours (stocké en mémoire téléphone)
             urlPattern: /^https:\/\/res\.cloudinary\.com/,
             handler: 'CacheFirst',
             options: {
-              cacheName: 'cloudinary-images-cache',
-              expiration: { maxEntries: 300, maxAgeSeconds: 60 * 60 * 24 * 30 },
+              cacheName: 'dakora-cloudinary-cache',
+              expiration: { maxEntries: 500, maxAgeSeconds: 60 * 60 * 24 * 60 },
               cacheableResponse: { statuses: [0, 200] },
             },
           },
           {
-            // Images locales & assets – cache-first (30 jours)
+            // Images locales & assets — CacheFirst 60 jours (stocké en mémoire téléphone)
             urlPattern: /\.(?:png|jpg|jpeg|svg|gif|webp|ico)$/,
             handler: 'CacheFirst',
             options: {
-              cacheName: 'images-cache',
-              expiration: { maxEntries: 200, maxAgeSeconds: 60 * 60 * 24 * 30 },
+              cacheName: 'dakora-assets-cache',
+              expiration: { maxEntries: 400, maxAgeSeconds: 60 * 60 * 24 * 60 },
+              cacheableResponse: { statuses: [0, 200] },
             },
           },
           {
-            // Google Fonts – cache-first 1 an
+            // Google Fonts — cache-first 1 an
             urlPattern: /^https:\/\/fonts\.(googleapis|gstatic)\.com/,
             handler: 'CacheFirst',
             options: {
-              cacheName: 'google-fonts-cache',
-              expiration: { maxEntries: 10, maxAgeSeconds: 60 * 60 * 24 * 365 },
+              cacheName: 'dakora-fonts-cache',
+              expiration: { maxEntries: 15, maxAgeSeconds: 60 * 60 * 24 * 365 },
+              cacheableResponse: { statuses: [0, 200] },
             },
           },
         ],
