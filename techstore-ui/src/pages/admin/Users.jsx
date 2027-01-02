@@ -6,7 +6,8 @@ import AdminService from '../../services/admin.service';
 import UserForm from './UserForm';
 import {
     ShieldAlert, UserPlus, RefreshCw, ChevronRight, Search,
-    Trash2, Edit2, UserMinus, Clock, Users as UsersIcon, Mail
+    Trash2, Edit2, UserMinus, Clock, Users as UsersIcon, Mail,
+    Wifi, Globe, Monitor, Eye as EyeIcon
 } from 'lucide-react';
 import { getFastCache, setFastCache } from '../../utils/fastCache';
 
@@ -60,6 +61,22 @@ const AdminUsers = () => {
     const [showForm, setShowForm] = useState(false);
     const [selectedUser, setSelectedUser] = useState(null);
 
+    // Sessions visiteurs anonymes (onglet Visiteurs)
+    const [visitorSessions, setVisitorSessions] = useState([]);
+    const [loadingVisitors, setLoadingVisitors] = useState(false);
+
+    const loadVisitorSessions = async () => {
+        setLoadingVisitors(true);
+        try {
+            const res = await AdminService.getVisitorSessions();
+            if (res?.status === 'success') setVisitorSessions(res.data || []);
+        } catch (e) {
+            console.warn('Sessions visiteurs indisponibles :', e);
+        } finally {
+            setLoadingVisitors(false);
+        }
+    };
+
     const loadUsers = async (isBackground = false) => {
         if (!isBackground && users.length === 0) setLoading(true);
         try {
@@ -77,6 +94,11 @@ const AdminUsers = () => {
     };
 
     useEffect(() => { loadUsers(cachedUsers.length > 0); }, []);
+
+    // Charger les sessions visiteurs quand l'onglet est actif
+    useEffect(() => {
+        if (activeTab === 'VISITORS') loadVisitorSessions();
+    }, [activeTab]);
 
     // Rafraîchit régulièrement la présence "en ligne" sans recharger toute la page
     useEffect(() => {
@@ -177,6 +199,7 @@ const AdminUsers = () => {
         { id: 'SAV_AGENT', label: 'Agents SAV', count: counts.SAV_AGENT },
         { id: 'GUEST', label: 'Invités', count: counts.GUEST },
         { id: 'DELETED', label: 'Désactivés', count: counts.DELETED },
+        { id: 'VISITORS', label: 'Visiteurs', count: visitorSessions.length || '?' },
     ];
 
     return (
@@ -257,10 +280,115 @@ const AdminUsers = () => {
                 <span className="text-[10px] text-gray-500 font-bold ml-auto">{filtered.length} résultat(s)</span>
             </div>
 
-            {/* Tableau */}
+            {/* Tableau utilisateurs */}
             <div className={`rounded-3xl border overflow-hidden shadow-2xl ${
                 isDark ? 'bg-[#161926] border-white/5 shadow-black/40' : 'bg-white border-gray-100 shadow-slate-200'
             }`}>
+                {activeTab === 'VISITORS' ? (
+                    /* ── TABLEAU VISITEURS ANONYMES ── */
+                    <div className="overflow-x-auto custom-scrollbar">
+                        <div className="p-5 flex items-center justify-between border-b border-inherit">
+                            <p className={`text-xs font-black uppercase tracking-widest ${isDark ? 'text-gray-400' : 'text-slate-500'}`}>
+                                Sessions actives (30 dernières minutes)
+                            </p>
+                            <button onClick={loadVisitorSessions}
+                                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600 text-white text-[10px] font-black uppercase hover:bg-indigo-500 transition-all">
+                                <RefreshCw size={11} /> Actualiser
+                            </button>
+                        </div>
+                        {loadingVisitors ? (
+                            <div className="p-12 text-center">
+                                <RefreshCw className="animate-spin text-indigo-500 mx-auto" size={28} />
+                            </div>
+                        ) : (
+                        <table className="w-full text-left min-w-[800px]">
+                            <thead className={`${isDark ? 'bg-white/5 text-gray-500' : 'bg-gray-50 text-slate-400'} text-[11px] font-black uppercase tracking-widest`}>
+                                <tr className="border-b border-inherit">
+                                    <th className="p-5">Session</th>
+                                    <th className="p-5 text-center">Type</th>
+                                    <th className="p-5 text-center">Page actuelle</th>
+                                    <th className="p-5 text-center">Source</th>
+                                    <th className="p-5 text-center">Pages vues</th>
+                                    <th className="p-5 text-center">Appareil</th>
+                                    <th className="p-5 text-center">IP</th>
+                                    <th className="p-5 text-center">Dernière activité</th>
+                                </tr>
+                            </thead>
+                            <tbody className={`divide-y ${isDark ? 'divide-white/5' : 'divide-gray-100'}`}>
+                                {visitorSessions.map(s => {
+                                    const ua = (s.userAgent || '').toLowerCase();
+                                    const device = /mobi|iphone|android/.test(ua) ? '📱 Mobile'
+                                        : /ipad|tablet/.test(ua) ? '🗂 Tablette'
+                                        : '🖥 Ordinateur';
+                                    const typeCls = s.type === 'AUTHENTICATED'
+                                        ? 'bg-indigo-500/10 text-indigo-500 border-indigo-500/30'
+                                        : s.type === 'ADMIN'
+                                            ? 'bg-purple-500/10 text-purple-500 border-purple-500/30'
+                                            : 'bg-sky-500/10 text-sky-500 border-sky-500/30';
+                                    const typeLabel = s.type === 'AUTHENTICATED' ? 'Connecté'
+                                        : s.type === 'ADMIN' ? 'Admin'
+                                        : 'Anonyme';
+                                    return (
+                                        <tr key={s.id || s.sessionId} className={`transition-all ${isDark ? 'hover:bg-[#6366f1]/5' : 'hover:bg-indigo-50/40'}`}>
+                                            <td className="p-5">
+                                                <div className="flex items-center gap-3">
+                                                    <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${isDark ? 'bg-white/5' : 'bg-gray-100'}`}>
+                                                        <EyeIcon size={14} className="text-indigo-500" />
+                                                    </div>
+                                                    <div>
+                                                        <p className={`font-mono text-[10px] font-bold ${isDark ? 'text-white' : 'text-slate-700'}`}>
+                                                            {s.sessionId || '—'}
+                                                        </p>
+                                                        <p className={`text-[9px] opacity-40`}>
+                                                            {s.firstVisit ? '🆕 Nouveau visiteur' : '🔁 Récurrent'}
+                                                            {s.userId ? ` · UID ${s.userId}` : ''}
+                                                        </p>
+                                                    </div>
+                                                </div>
+                                            </td>
+                                            <td className="p-5 text-center">
+                                                <span className={`inline-block px-2.5 py-1 rounded-lg text-[9px] font-black uppercase tracking-widest border ${typeCls}`}>
+                                                    {typeLabel}
+                                                </span>
+                                            </td>
+                                            <td className="p-5 text-center">
+                                                <span className={`text-[10px] font-mono ${isDark ? 'text-gray-300' : 'text-slate-600'} max-w-[160px] truncate block`}>
+                                                    {s.lastPageUrl || '—'}
+                                                </span>
+                                            </td>
+                                            <td className="p-5 text-center">
+                                                <span className={`text-[10px] font-bold ${isDark ? 'text-gray-400' : 'text-slate-500'}`}>
+                                                    {s.trafficSource || 'Direct'}
+                                                </span>
+                                            </td>
+                                            <td className="p-5 text-center font-black text-indigo-500 font-mono">
+                                                {s.pageViews ?? 0}
+                                            </td>
+                                            <td className="p-5 text-center text-[10px] font-bold opacity-70">
+                                                {device}
+                                            </td>
+                                            <td className="p-5 text-center font-mono text-[10px] opacity-50">
+                                                {s.ipAnonymized || '—'}
+                                            </td>
+                                            <td className="p-5 text-center text-[11px] font-bold opacity-70">
+                                                {s.lastActivityAt ? relativeTime(s.lastActivityAt) : '—'}
+                                            </td>
+                                        </tr>
+                                    );
+                                })}
+                                {visitorSessions.length === 0 && (
+                                    <tr>
+                                        <td colSpan={8} className="p-12 text-center">
+                                            <Wifi size={28} className="mx-auto mb-3 opacity-20" />
+                                            <p className="text-xs font-black opacity-40 uppercase tracking-widest">Aucune session active en ce moment</p>
+                                        </td>
+                                    </tr>
+                                )}
+                            </tbody>
+                        </table>
+                        )}
+                    </div>
+                ) : (
                 <div className="overflow-x-auto custom-scrollbar">
                     <table className="w-full text-left min-w-[900px]">
                         <thead className={`${isDark ? 'bg-white/5 text-gray-500' : 'bg-gray-50 text-slate-400'} text-[11px] font-black uppercase tracking-widest`}>
@@ -363,6 +491,7 @@ const AdminUsers = () => {
                         </tbody>
                     </table>
                 </div>
+                )}
             </div>
 
             {showForm && selectedUser && (

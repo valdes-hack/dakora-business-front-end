@@ -605,7 +605,8 @@ const ProductCard = ({ product, viewMode = 'grid', imageFit: propImageFit }) => 
                 </div>
 
                 {/* Prix + Boutons */}
-                <div className="flex items-end justify-between mt-auto pt-2 border-t border-gray-100 dark:border-white/5">
+                <div className="mt-auto pt-2 border-t border-gray-100 dark:border-white/5 space-y-2">
+                    {/* Prix */}
                     <div className="flex flex-col leading-tight">
                         {formattedOriginal && (
                             <span className="text-[9px] text-gray-400 line-through font-medium">
@@ -618,48 +619,34 @@ const ProductCard = ({ product, viewMode = 'grid', imageFit: propImageFit }) => 
                         </span>
                     </div>
 
-                    <div className="flex items-center gap-1.5">
-                        {/* Bouton Payer maintenant */}
-                        {!isOutOfStock && (
+                    {/* Boutons pleine largeur */}
+                    {!isOutOfStock && (
+                        <div className="flex gap-1.5">
+                            <button
+                                onClick={handleAddClick}
+                                className={`flex-1 flex items-center justify-center gap-1 py-2 rounded-xl text-[9px] font-black uppercase tracking-wide transition-all active:scale-95 ${
+                                    added
+                                        ? 'bg-emerald-500 text-white'
+                                        : 'bg-apple-dark dark:bg-indigo-600 hover:bg-indigo-600 dark:hover:bg-indigo-500 text-white'
+                                }`}
+                            >
+                                {added ? <Check size={10} strokeWidth={3} /> : null}
+                                <span>{added ? 'Ajouté ✓' : hasVariants ? 'Choisir' : 'Ajouter'}</span>
+                            </button>
                             <button
                                 onClick={handleQuickOrder}
-                                className="flex items-center gap-1 px-2.5 py-2 rounded-xl bg-[#25D366] hover:bg-[#20bc59] text-white text-[9px] font-black uppercase tracking-wide transition-all active:scale-90 shadow-lg shadow-green-500/20 shrink-0 z-10"
-                                aria-label="Commander via WhatsApp"
-                                title="Commander via WhatsApp"
+                                className="flex-1 flex items-center justify-center gap-1 py-2 rounded-xl bg-[#25D366] hover:bg-[#20bc59] text-white text-[9px] font-black uppercase tracking-wide transition-all active:scale-95"
                             >
-                                <MessageCircle size={12} />
-                                <span className="hidden sm:block">Payer</span>
+                                <MessageCircle size={10} />
+                                <span>Payer</span>
                             </button>
-                        )}
-
-                        {/* Bouton Ajouter au panier / Choisir variante */}
-                        <button
-                            onClick={handleAddClick}
-                            disabled={isOutOfStock}
-                            className={`flex items-center justify-center rounded-xl sm:rounded-2xl transition-all duration-300 active:scale-90 shadow-lg z-10 shrink-0 ${
-                                isOutOfStock
-                                    ? 'bg-gray-200 dark:bg-white/10 text-gray-400 cursor-not-allowed shadow-none p-2'
-                                    : added
-                                        ? 'bg-emerald-500 shadow-emerald-500/30 px-2.5 sm:px-3 py-2 sm:py-2.5 gap-1'
-                                        : 'bg-apple-dark dark:bg-indigo-600 hover:bg-indigo-600 dark:hover:bg-indigo-500 shadow-black/20 dark:shadow-indigo-500/30 p-2 sm:p-2.5'
-                            }`}
-                            aria-label={hasVariants ? 'Choisir une variante' : 'Ajouter au panier'}
-                            title={hasVariants ? 'Choisir une variante' : 'Ajouter au panier'}
-                        >
-                            {added ? (
-                                <>
-                                    <Check size={12} strokeWidth={3} className="text-white" />
-                                    <span className="text-white text-[9px] font-black uppercase tracking-widest hidden sm:block">OK</span>
-                                </>
-                            ) : isOutOfStock ? (
-                                <span className="text-[9px] font-bold uppercase px-1">0</span>
-                            ) : hasVariants ? (
-                                <Eye size={14} className="text-white" strokeWidth={2.5} />
-                            ) : (
-                                <Plus size={16} className="text-white" strokeWidth={3} />
-                            )}
-                        </button>
-                    </div>
+                        </div>
+                    )}
+                    {isOutOfStock && (
+                        <div className="py-2 rounded-xl bg-gray-100 dark:bg-white/5 text-center text-[9px] font-black uppercase text-gray-400">
+                            Épuisé
+                        </div>
+                    )}
                 </div>
             </div>
 
