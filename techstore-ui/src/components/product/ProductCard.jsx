@@ -631,7 +631,7 @@ const ProductCard = ({ product, viewMode = 'grid', imageFit: propImageFit }) => 
                                 }`}
                             >
                                 {added ? <Check size={10} strokeWidth={3} /> : null}
-                                <span>{added ? 'Ajouté ✓' : hasVariants ? 'Choisir' : 'Ajouter'}</span>
+                                <span>{added ? 'Ajouté ✓' : hasVariants ? 'Ajouter' : 'Ajouter'}</span>
                             </button>
                             <button
                                 onClick={handleQuickOrder}
